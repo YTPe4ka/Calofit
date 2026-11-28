@@ -117,7 +117,7 @@ export class AdminController {
       trialDays?: number;
       isLifetime?: boolean;
       deactivate?: boolean;
-      role?: 'USER' | 'ADMIN';
+      role?: 'USER' | 'TRAINER' | 'ADMIN';
     },
   ) {
     await this.verifyAdminAccess(req, adminKey);

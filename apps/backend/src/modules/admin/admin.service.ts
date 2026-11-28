@@ -192,7 +192,7 @@ export class AdminService {
       trialDays?: number; // Extend trial days (e.g. 3, 7)
       isLifetime?: boolean; // Set lifetime subscription
       deactivate?: boolean; // Cancel / revoke
-      role?: 'USER' | 'ADMIN';
+      role?: 'USER' | 'TRAINER' | 'ADMIN';
     },
   ) {
     const user = await this.prisma.user.findUnique({
@@ -243,10 +243,16 @@ export class AdminService {
       newTrialEndsAt = targetTrial;
     }
 
+    let inviteCode = user.inviteCode;
+    if ((newRole === 'TRAINER' || newRole === 'ADMIN') && !inviteCode) {
+      inviteCode = `FIT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    }
+
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         role: newRole,
+        inviteCode,
         isSubscriptionActive: isSubActive,
         subscriptionExpiresAt: newSubscriptionExpiresAt,
         trialEndsAt: newTrialEndsAt,

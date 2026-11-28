@@ -39,7 +39,7 @@ interface AdminUser {
   id: string;
   email: string;
   name: string;
-  role: 'USER' | 'ADMIN';
+  role: 'USER' | 'TRAINER' | 'ADMIN';
   telegramId?: string;
   telegramUsername?: string;
   telegramChatId?: string;
@@ -128,6 +128,7 @@ export default function AdminPage() {
       trialDays?: number;
       isLifetime?: boolean;
       deactivate?: boolean;
+      role?: 'USER' | 'TRAINER' | 'ADMIN';
     },
   ) => {
     setIsActionLoading(userId);
@@ -417,6 +418,10 @@ export default function AdminPage() {
                       <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 font-extrabold text-[10px] border border-purple-500/20">
                         👑 ADMIN
                       </span>
+                    ) : u.role === 'TRAINER' ? (
+                      <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-extrabold text-[10px] border border-indigo-500/20">
+                        🏋️ TRAINER
+                      </span>
                     ) : u.status === 'ACTIVE' ? (
                       <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-extrabold text-[10px] border border-emerald-500/20 flex items-center gap-1">
                         <CheckCircle2 size={10} /> Премиум ({u.daysRemaining} дн.)
@@ -494,6 +499,25 @@ export default function AdminPage() {
                   >
                     +7д Триал
                   </button>
+
+                  {u.role !== 'ADMIN' && (
+                    <button
+                      onClick={() =>
+                        handleUpdateSubscription(u.id, {
+                          role: u.role === 'TRAINER' ? 'USER' : 'TRAINER',
+                        })
+                      }
+                      disabled={isLoadingThis}
+                      className={`px-2.5 py-1.5 rounded-xl font-bold text-[11px] border transition-all active:scale-95 cursor-pointer disabled:opacity-50 ${
+                        u.role === 'TRAINER'
+                          ? 'bg-indigo-500 text-white border-indigo-600'
+                          : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+                      }`}
+                      title={u.role === 'TRAINER' ? 'Снять роль тренера' : 'Назначить тренером'}
+                    >
+                      🏋️ {u.role === 'TRAINER' ? 'Снять тренера' : 'Тренер'}
+                    </button>
+                  )}
 
                   {u.status !== 'EXPIRED' && u.role !== 'ADMIN' && (
                     <button

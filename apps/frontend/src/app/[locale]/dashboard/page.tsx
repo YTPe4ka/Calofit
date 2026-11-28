@@ -62,13 +62,16 @@ const LANG_MAP = {
 
 export default function DashboardPage({ params }: { params: { locale: string } }) {
   const t = useTranslations('dashboard');
-  const { user, isLoading: authLoading, logout } = useAuth();
+  const { user, isLoading: authLoading, logout, refreshSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const [locale, setLocale] = useState('uz');
   const [langOpen, setLangOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [trainerCodeInput, setTrainerCodeInput] = useState('');
+  const [isJoiningTrainer, setIsJoiningTrainer] = useState(false);
+  const [weightHistory, setWeightHistory] = useState<Array<{ id: string; weightKg: number; recordedAt: string }>>([]);
 
   useEffect(() => {
     Promise.resolve(params).then((resolved) => {
@@ -98,6 +101,79 @@ export default function DashboardPage({ params }: { params: { locale: string } }
       }
     }
   }, [authLoading, user, locale]);
+
+  // Handle ?invite=CODE auto-join for trainer
+  useEffect(() => {
+    if (!authLoading && user && typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const invite = searchParams.get('invite');
+      if (invite && invite.trim()) {
+        api
+          .post('/trainer/join', { inviteCode: invite.trim() })
+          .then(async (res) => {
+            await refreshSession();
+            toast.success(
+              locale === 'ru'
+                ? `Вы подключились к тренеру: ${res.data?.trainer?.name || ''}`
+                : `Trainer linked: ${res.data?.trainer?.name || ''}`,
+            );
+            const url = new URL(window.location.href);
+            url.searchParams.delete('invite');
+            window.history.replaceState({}, '', url.toString());
+          })
+          .catch(() => {
+            // ignore if invalid or already joined
+          });
+      }
+    }
+  }, [authLoading, user, locale, refreshSession]);
+
+  // Load weight history when profile modal opens
+  useEffect(() => {
+    if (isProfileModalOpen && user) {
+      api
+        .get('/profile/weight-history')
+        .then((res) => setWeightHistory(res.data || []))
+        .catch(() => {});
+    }
+  }, [isProfileModalOpen, user]);
+
+  const handleJoinTrainer = async () => {
+    if (!trainerCodeInput.trim()) return;
+    setIsJoiningTrainer(true);
+    try {
+      const { data } = await api.post('/trainer/join', {
+        inviteCode: trainerCodeInput.trim(),
+      });
+      await refreshSession();
+      setTrainerCodeInput('');
+      toast.success(
+        locale === 'ru'
+          ? `Вы подключились к тренеру: ${data?.trainer?.name}`
+          : `Connected to trainer: ${data?.trainer?.name}`,
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          (locale === 'ru' ? 'Тренер с таким кодом не найден' : 'Trainer not found'),
+      );
+    } finally {
+      setIsJoiningTrainer(false);
+    }
+  };
+
+  const handleLeaveTrainer = async () => {
+    setIsJoiningTrainer(true);
+    try {
+      await api.post('/trainer/leave');
+      await refreshSession();
+      toast.success(locale === 'ru' ? 'Вы отвязались от тренера' : 'Trainer unlinked');
+    } catch {
+      toast.error(locale === 'ru' ? 'Ошибка' : 'Error');
+    } finally {
+      setIsJoiningTrainer(false);
+    }
+  };
 
   // Handle unauthorized / token expiration cleanly (only after auth is ready)
   useEffect(() => {
@@ -373,6 +449,11 @@ export default function DashboardPage({ params }: { params: { locale: string } }
           <Link href="/support" className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-450 transition-all">
             {locale === 'ru' ? 'Помощь' : locale === 'en' ? 'Support' : 'Yordam'}
           </Link>
+          {(user?.role === 'TRAINER' || user?.role === 'ADMIN') && (
+            <Link href="/trainer" className="px-3 py-2 rounded-xl text-xs font-extrabold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-all">
+              🏋️ {locale === 'ru' ? 'Тренер' : locale === 'en' ? 'Trainer' : 'Trener'}
+            </Link>
+          )}
           {(user?.role === 'ADMIN' || user?.email?.startsWith('admin@')) && (
             <Link href="/admin" className="px-3 py-2 rounded-xl text-xs font-extrabold text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 transition-all">
               👑 Admin
@@ -910,6 +991,80 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                       </button>
                     ))}
                   </div>
+                </div>
+
+                {/* Weight History */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-gray-200/60 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1.5">
+                      <TrendingUp size={13} className="text-emerald-500" />
+                      {locale === 'ru' ? 'История веса' : locale === 'en' ? 'Weight History' : 'Vazn tarixi'}
+                    </span>
+                    {weightHistory.length >= 2 && (
+                      <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                        {(() => {
+                          const delta = Math.round((weightHistory[0].weightKg - weightHistory[weightHistory.length - 1].weightKg) * 10) / 10;
+                          return delta > 0 ? `+${delta} кг` : `${delta} кг`;
+                        })()}
+                      </span>
+                    )}
+                  </div>
+                  {weightHistory.length === 0 ? (
+                    <p className="text-[11px] text-gray-400">
+                      {locale === 'ru' ? 'Сохраните новый вес, чтобы отслеживать прогресс' : 'Save a new weight to track progress'}
+                    </p>
+                  ) : (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {weightHistory.slice(0, 8).map((w) => (
+                        <div key={w.id} className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200/70 dark:border-slate-800 text-center">
+                          <p className="text-[9px] text-gray-400">
+                            {new Date(w.recordedAt).toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'en-US', { day: '2-digit', month: 'short' })}
+                          </p>
+                          <p className="text-xs font-black text-gray-900 dark:text-white">{w.weightKg} кг</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Trainer Link Section */}
+                <div className="p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-900/40 space-y-2.5">
+                  <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wide flex items-center gap-1.5">
+                    🏋️ {locale === 'ru' ? 'Мой тренер' : locale === 'en' ? 'My Trainer' : 'Mening trenerim'}
+                  </span>
+                  {user?.trainer ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-800 dark:text-white">
+                        {user.trainer.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleLeaveTrainer}
+                        disabled={isJoiningTrainer}
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer disabled:opacity-50"
+                      >
+                        {locale === 'ru' ? 'Отвязаться' : 'Unlink'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={trainerCodeInput}
+                        onChange={(e) => setTrainerCodeInput(e.target.value.toUpperCase())}
+                        placeholder={locale === 'ru' ? 'Инвайт-код (напр. FIT-8K3M2P)' : 'Invite code (e.g. FIT-...)'}
+                        className="flex-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white uppercase"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleJoinTrainer}
+                        disabled={isJoiningTrainer || !trainerCodeInput.trim()}
+                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {locale === 'ru' ? 'Подключить' : 'Join'}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
               </div>

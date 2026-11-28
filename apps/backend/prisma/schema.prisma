@@ -14,6 +14,7 @@ datasource db {
 
 enum Role {
   USER
+  TRAINER
   ADMIN
 }
 
@@ -59,13 +60,21 @@ model User {
   subscriptionExpiresAt DateTime? @map("subscription_expires_at") @db.Timestamptz
   isSubscriptionActive  Boolean   @default(false) @map("is_subscription_active")
 
+  // Trainer-Client relationship
+  trainerId  String? @map("trainer_id")
+  inviteCode String? @unique @map("invite_code") @db.VarChar(32)
+
+  trainer       User?          @relation("TrainerClients", fields: [trainerId], references: [id], onDelete: SetNull)
+  clients       User[]         @relation("TrainerClients")
   profile       Profile?
   refreshTokens RefreshToken[]
   mealAnalyses  MealAnalysis[]
   mealLogs      MealLog[]
+  weightLogs    WeightLog[]
 
   @@index([verificationToken])
   @@index([telegramId])
+  @@index([trainerId])
   @@map("users")
 }
 
@@ -175,5 +184,18 @@ model TelegramSubscriber {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("telegram_subscribers")
+}
+
+model WeightLog {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  weightKg   Decimal  @map("weight_kg") @db.Decimal(5, 2)
+  note       String?  @db.VarChar(255)
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, recordedAt(sort: Desc)])
+  @@map("weight_logs")
 }
 

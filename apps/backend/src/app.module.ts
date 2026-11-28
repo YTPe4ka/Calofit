@@ -16,6 +16,7 @@ import { ChatModule } from './modules/chat/chat.module';
 import { MailModule } from './modules/mail/mail.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { TrainerModule } from './modules/trainer/trainer.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 
@@ -48,6 +49,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     MailModule,
     TelegramModule,
     AdminModule,
+    TrainerModule,
   ],
   controllers: [AppController],
   providers: [

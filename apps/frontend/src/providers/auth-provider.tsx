@@ -15,11 +15,14 @@ import { useRouter } from '@/i18n/routing';
 export interface User {
   id: string;
   email: string;
-  role?: 'USER' | 'ADMIN';
+  role?: 'USER' | 'TRAINER' | 'ADMIN';
   hasProfile: boolean;
   name?: string;
   telegramId?: string;
   telegramUsername?: string;
+  inviteCode?: string | null;
+  trainerId?: string | null;
+  trainer?: { id: string; name: string } | null;
   trialEndsAt?: string;
   subscriptionExpiresAt?: string | null;
   isSubscriptionActive?: boolean;

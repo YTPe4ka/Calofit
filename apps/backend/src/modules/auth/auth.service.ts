@@ -505,6 +505,16 @@ export class AuthService {
         role: true,
         telegramId: true,
         telegramUsername: true,
+        inviteCode: true,
+        trainerId: true,
+        trainer: {
+          select: {
+            id: true,
+            email: true,
+            telegramUsername: true,
+            profile: { select: { name: true } },
+          },
+        },
         trialEndsAt: true,
         subscriptionExpiresAt: true,
         isSubscriptionActive: true,
@@ -535,6 +545,17 @@ export class AuthService {
       role: user.role,
       telegramId: user.telegramId,
       telegramUsername: user.telegramUsername,
+      inviteCode: user.inviteCode,
+      trainerId: user.trainerId,
+      trainer: user.trainer
+        ? {
+            id: user.trainer.id,
+            name:
+              user.trainer.profile?.name ||
+              user.trainer.telegramUsername ||
+              user.trainer.email,
+          }
+        : null,
       name: user.profile?.name,
       hasProfile: !!user.profile,
       profile: user.profile,

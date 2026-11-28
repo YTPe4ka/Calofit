@@ -36,7 +36,7 @@ export class ProfileService {
 
     const dailyCalorieGoal = this.calculateDailyCalorieGoal(dto);
 
-    return this.prisma.profile.create({
+    const profile = await this.prisma.profile.create({
       data: {
         userId,
         name: dto.name,
@@ -48,6 +48,16 @@ export class ProfileService {
         dailyCalorieGoal,
       },
     });
+
+    await this.prisma.weightLog.create({
+      data: {
+        userId,
+        weightKg: dto.weightKg,
+        note: 'Initial weight',
+      },
+    });
+
+    return profile;
   }
 
   async findByUserId(userId: string) {
@@ -98,7 +108,7 @@ export class ProfileService {
 
     const dailyCalorieGoal = this.calculateDailyCalorieGoal(merged);
 
-    return this.prisma.profile.update({
+    const updated = await this.prisma.profile.update({
       where: { userId },
       data: {
         ...(dto.name && { name: dto.name }),
@@ -110,6 +120,79 @@ export class ProfileService {
         dailyCalorieGoal,
       },
     });
+
+    if (
+      dto.weightKg !== undefined &&
+      Number(dto.weightKg) !== Number(existing.weightKg)
+    ) {
+      await this.prisma.weightLog.create({
+        data: {
+          userId,
+          weightKg: dto.weightKg,
+        },
+      });
+    }
+
+    return updated;
+  }
+
+  // ─── Weight History ───────────────────────────────────
+  async getWeightHistory(userId: string) {
+    const logs = await this.prisma.weightLog.findMany({
+      where: { userId },
+      orderBy: { recordedAt: 'desc' },
+      take: 100,
+    });
+
+    return logs.map((log) => ({
+      id: log.id,
+      weightKg: Number(log.weightKg),
+      note: log.note,
+      recordedAt: log.recordedAt,
+    }));
+  }
+
+  async logWeight(userId: string, weightKg: number, note?: string) {
+    if (!weightKg || weightKg < 25 || weightKg > 350) {
+      throw new BadRequestException({
+        error: 'BAD_REQUEST',
+        message: 'Weight must be between 25 and 350 kg',
+      });
+    }
+
+    const existing = await this.prisma.profile.findUnique({
+      where: { userId },
+    });
+
+    const entry = await this.prisma.weightLog.create({
+      data: {
+        userId,
+        weightKg,
+        note: note?.trim() || null,
+      },
+    });
+
+    if (existing) {
+      const dailyCalorieGoal = this.calculateDailyCalorieGoal({
+        dateOfBirth: existing.dateOfBirth.toISOString(),
+        gender: existing.gender,
+        heightCm: existing.heightCm,
+        weightKg,
+        goal: existing.goal,
+      });
+
+      await this.prisma.profile.update({
+        where: { userId },
+        data: { weightKg, dailyCalorieGoal },
+      });
+    }
+
+    return {
+      id: entry.id,
+      weightKg: Number(entry.weightKg),
+      note: entry.note,
+      recordedAt: entry.recordedAt,
+    };
   }
 
   // ─── TDEE Calculation (Mifflin-St Jeor) ──────────────
