@@ -132,7 +132,9 @@ export default function DashboardPage({ params }: { params: { locale: string } }
             toast.success(
               locale === 'ru'
                 ? `Вы подключились к тренеру: ${res.data?.trainer?.name || ''}`
-                : `Trainer linked: ${res.data?.trainer?.name || ''}`,
+                : locale === 'uz'
+                  ? `Trenerga ulandingiz: ${res.data?.trainer?.name || ''}`
+                  : `Trainer linked: ${res.data?.trainer?.name || ''}`,
             );
             const url = new URL(window.location.href);
             url.searchParams.delete('invite');
@@ -167,12 +169,18 @@ export default function DashboardPage({ params }: { params: { locale: string } }
       toast.success(
         locale === 'ru'
           ? `Вы подключились к тренеру: ${data?.trainer?.name}`
-          : `Connected to trainer: ${data?.trainer?.name}`,
+          : locale === 'uz'
+            ? `Trenerga ulandingiz: ${data?.trainer?.name}`
+            : `Connected to trainer: ${data?.trainer?.name}`,
       );
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          (locale === 'ru' ? 'Тренер с таким кодом не найден' : 'Trainer not found'),
+          (locale === 'ru'
+            ? 'Тренер с таким кодом не найден'
+            : locale === 'uz'
+              ? 'Bunday kodli trener topilmadi'
+              : 'Trainer not found'),
       );
     } finally {
       setIsJoiningTrainer(false);
@@ -184,9 +192,15 @@ export default function DashboardPage({ params }: { params: { locale: string } }
     try {
       await api.post('/trainer/leave');
       await refreshSession();
-      toast.success(locale === 'ru' ? 'Вы отвязались от тренера' : 'Trainer unlinked');
+      toast.success(
+        locale === 'ru'
+          ? 'Вы отвязались от тренера'
+          : locale === 'uz'
+            ? 'Trenerdan uzildingiz'
+            : 'Trainer unlinked',
+      );
     } catch {
-      toast.error(locale === 'ru' ? 'Ошибка' : 'Error');
+      toast.error(locale === 'ru' ? 'Ошибка' : locale === 'uz' ? 'Xatolik' : 'Error');
     } finally {
       setIsJoiningTrainer(false);
     }
@@ -1058,7 +1072,11 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                   </div>
                   {weightHistory.length === 0 ? (
                     <p className="text-[11px] text-gray-400">
-                      {locale === 'ru' ? 'Сохраните новый вес, чтобы отслеживать прогресс' : 'Save a new weight to track progress'}
+                      {locale === 'ru'
+                        ? 'Сохраните новый вес, чтобы отслеживать прогресс'
+                        : locale === 'uz'
+                          ? 'Natijani kuzatish uchun yangi vazningizni saqlang'
+                          : 'Save a new weight to track progress'}
                     </p>
                   ) : (
                     <>
@@ -1067,9 +1085,9 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                         {weightHistory.slice(0, 8).map((w) => (
                           <div key={w.id} className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200/70 dark:border-slate-800 text-center">
                             <p className="text-[9px] text-gray-400">
-                              {new Date(w.recordedAt).toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'en-US', { day: '2-digit', month: 'short' })}
+                              {new Date(w.recordedAt).toLocaleDateString(locale === 'ru' ? 'ru-RU' : locale === 'uz' ? 'uz-UZ' : 'en-US', { day: '2-digit', month: 'short' })}
                             </p>
-                            <p className="text-xs font-black text-gray-900 dark:text-white">{w.weightKg} кг</p>
+                            <p className="text-xs font-black text-gray-900 dark:text-white">{w.weightKg} {locale === 'ru' ? 'кг' : 'kg'}</p>
                           </div>
                         ))}
                       </div>
@@ -1093,7 +1111,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                         disabled={isJoiningTrainer}
                         className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer disabled:opacity-50"
                       >
-                        {locale === 'ru' ? 'Отвязаться' : 'Unlink'}
+                        {locale === 'ru' ? 'Отвязаться' : locale === 'uz' ? 'Uzish' : 'Unlink'}
                       </button>
                     </div>
                   ) : (
@@ -1102,7 +1120,13 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                         type="text"
                         value={trainerCodeInput}
                         onChange={(e) => setTrainerCodeInput(e.target.value.toUpperCase())}
-                        placeholder={locale === 'ru' ? 'Инвайт-код (напр. FIT-8K3M2P)' : 'Invite code (e.g. FIT-...)'}
+                        placeholder={
+                          locale === 'ru'
+                            ? 'Инвайт-код (напр. FIT-8K3M2P)'
+                            : locale === 'uz'
+                              ? 'Taklif kodi (masalan, FIT-8K3M2P)'
+                              : 'Invite code (e.g. FIT-8K3M2P)'
+                        }
                         className="flex-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white uppercase"
                       />
                       <button
@@ -1111,7 +1135,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                         disabled={isJoiningTrainer || !trainerCodeInput.trim()}
                         className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
-                        {locale === 'ru' ? 'Подключить' : 'Join'}
+                        {locale === 'ru' ? 'Подключить' : locale === 'uz' ? 'Ulash' : 'Join'}
                       </button>
                     </div>
                   )}

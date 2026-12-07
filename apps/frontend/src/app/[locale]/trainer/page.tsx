@@ -138,27 +138,310 @@ const MEAL_EMOJI: Record<string, string> = {
   SNACK: '🍎',
 };
 
-const MEAL_LABEL: Record<string, string> = {
-  BREAKFAST: 'Завтрак',
-  LUNCH: 'Обед',
-  DINNER: 'Ужин',
-  SNACK: 'Перекус',
-};
-
-const GOAL_LABEL: Record<string, string> = {
-  LOSE_WEIGHT: 'Похудение',
-  MAINTAIN: 'Поддержание',
-  GAIN_WEIGHT: 'Набор веса',
-};
-
 function getTodayStr() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function getTrainerText(locale: string) {
+  if (locale === 'uz') {
+    return {
+      dateLocale: 'uz-UZ',
+      loadingTrainer: 'Trener kabineti yuklanmoqda...',
+      accessDeniedTitle: 'Faqat trenerlar uchun',
+      accessDeniedDesc:
+        'Sizning hisobingizda TRAINER roli yo‘q. Admin panelidan trener huquqini berishni so‘rang.',
+      backHome: 'Bosh sahifaga',
+      title: 'Trener kabineti',
+      subtitle: 'Ishtirokchilar ovqatlanishi, kaloriya va vazn nazorati',
+      refresh: 'Yangilash',
+      remindMissingBtn: 'Kiritmaganlarga eslatish',
+      sending: 'Yuborilmoqda...',
+      inviteTitle: 'Ishtirokchilar uchun taklif kodi',
+      inviteHint:
+        'Ishtirokchi ushbu kodni Profilida kiritadi (yoki havola orqali o‘tadi) va ro‘yxatingizda paydo bo‘ladi.',
+      copyCode: 'Kodni nusxalash',
+      regenCode: 'Yangi kod yaratish',
+      copyLink: 'Havolani nusxalash',
+      codeCopied: 'Kod nusxalandi!',
+      linkCopied: 'Taklif havolasi nusxalandi!',
+      newCodeMsg: 'Yangi kod:',
+      total: 'Jami',
+      ate: 'Kiritdi',
+      notEaten: 'Kiritmadi',
+      filterAll: 'Barchasi',
+      filterNone: '🔴 Bugun kiritmagan',
+      filterOnTrack: '🟢 Me’yorda',
+      filterOver: '🟠 Oshib ketgan',
+      searchPlaceholder: 'Ism, @username bo‘yicha qidirish...',
+      emptyClients: 'Hozircha ulangan ishtirokchilar yo‘q',
+      emptyFilter: 'Filtr bo‘yicha hech kim topilmadi',
+      emptyHint: 'Ishtirokchilarga taklif kodingizni yoki havolani yuboring:',
+      statusNone: '🔴 Bugun kiritmagan',
+      statusLow: '🟡 Kam yozuv',
+      statusOnTrack: '🟢 Me’yorda',
+      statusOver: '🟠 Oshib ketgan',
+      weightLabel: 'Vazn:',
+      heightLabel: 'Bo‘y:',
+      fromStart: 'boshidan',
+      mealsCount: 'Ovqatlar soni:',
+      kg: 'kg',
+      cm: 'sm',
+      kcal: 'kkal',
+      daysShort: 'kun',
+      streakBadge: 'kun ketma-ket',
+      allClients: 'Barcha ishtirokchilar',
+      remindOne: 'Eslatish',
+      loadingCard: 'Ma’lumotlar yuklanmoqda...',
+      goalNotSet: 'Maqsad belgilanmagan',
+      normLabel: 'Me’yor:',
+      saveGoalTitle: 'Me’yorni saqlash',
+      editGoalTitle: 'Kunlik kaloriya me’yorini o‘zgartirish',
+      weightHistoryTitle: 'Vazn dinamikasi va tarixi',
+      weightHistoryEmpty: 'Vazn o‘lchovlari tarixi hozircha bo‘sh',
+      mealsForDayTitle: 'Kunlik ovqatlanish',
+      loadingMeals: 'Ovqatlar yuklanmoqda...',
+      calories: 'Kaloriya',
+      protein: 'Oqsil',
+      fat: 'Yog‘',
+      carbs: 'Uglevod',
+      gram: 'g',
+      noMealsForDate: 'uchun ovqat yozuvlari topilmadi',
+      portion: 'Porsiya:',
+      commentTitle: 'Trener izohi',
+      commentPlaceholder:
+        'Maqtov yoki maslahat yozing — ishtirokchiga Telegramda xabar boradi...',
+      sendBtn: 'Yuborish',
+      mealLabels: {
+        BREAKFAST: 'Nonushta',
+        LUNCH: 'Tushlik',
+        DINNER: 'Kechki ovqat',
+        SNACK: 'Perekus',
+      } as Record<string, string>,
+      goalLabels: {
+        LOSE_WEIGHT: 'Vazn tashlash',
+        MAINTAIN: 'Vaznni saqlash',
+        GAIN_WEIGHT: 'Vazn olish',
+      } as Record<string, string>,
+      errLoadTrainer: 'Trener ma’lumotlarini yuklab bo‘lmadi',
+      errLoadClient: 'Ishtirokchi ma’lumotlarini yuklashda xatolik',
+      errLoadMeals: 'Tanlangan sana uchun ovqatlarni yuklab bo‘lmadi',
+      errCodeRegen: 'Kodni yangilashda xatolik',
+      errRemindAll: 'Eslatmalarni yuborib bo‘lmadi',
+      msgRemindedAll: 'Eslatmalar yuborildi:',
+      ofText: 'dan',
+      msgRemindedOne: 'Eslatma yuborildi:',
+      errTgSend: 'Telegramga yuborib bo‘lmadi',
+      errNoTg: 'Ishtirokchida Telegram ulanmagan',
+      msgNoteTg: 'Izoh saqlandi va Telegramga yuborildi!',
+      msgNoteSaved: 'Izoh saqlandi!',
+      errNoteSend: 'Izohni yuborib bo‘lmadi',
+      errGoalRange: 'Me’yorni 1000 dan 6000 kkal gacha kiriting',
+      msgGoalUpdated: 'Me’yor yangilandi:',
+      errGoalSave: 'Me’yorni saqlashda xatolik',
+    };
+  }
+
+  if (locale === 'en') {
+    return {
+      dateLocale: 'en-US',
+      loadingTrainer: 'Loading trainer dashboard...',
+      accessDeniedTitle: 'Trainers Only',
+      accessDeniedDesc:
+        'Your account does not have the TRAINER role. Ask an administrator to grant trainer access in the Admin panel.',
+      backHome: 'Back to Home',
+      title: 'Trainer Dashboard',
+      subtitle: 'Monitor client meals, calories, and weight progress',
+      refresh: 'Refresh',
+      remindMissingBtn: 'Remind missing',
+      sending: 'Sending...',
+      inviteTitle: 'Your invite code for clients',
+      inviteHint:
+        'Clients enter this code in their Profile (or open the invite link) to connect with you.',
+      copyCode: 'Copy code',
+      regenCode: 'Regenerate code',
+      copyLink: 'Copy invite link',
+      codeCopied: 'Code copied!',
+      linkCopied: 'Invite link copied!',
+      newCodeMsg: 'New code:',
+      total: 'Total',
+      ate: 'Logged',
+      notEaten: 'Missing',
+      filterAll: 'All',
+      filterNone: '🔴 No meals today',
+      filterOnTrack: '🟢 On track',
+      filterOver: '🟠 Over limit',
+      searchPlaceholder: 'Search by name, @username...',
+      emptyClients: 'No connected clients yet',
+      emptyFilter: 'No clients match this filter',
+      emptyHint: 'Share your invite code or link with clients:',
+      statusNone: '🔴 No meals today',
+      statusLow: '🟡 Low intake',
+      statusOnTrack: '🟢 On track',
+      statusOver: '🟠 Over limit',
+      weightLabel: 'Weight:',
+      heightLabel: 'Height:',
+      fromStart: 'since start',
+      mealsCount: 'Meals:',
+      kg: 'kg',
+      cm: 'cm',
+      kcal: 'kcal',
+      daysShort: 'd',
+      streakBadge: 'day streak',
+      allClients: 'All clients',
+      remindOne: 'Remind',
+      loadingCard: 'Loading profile...',
+      goalNotSet: 'Goal not set',
+      normLabel: 'Goal:',
+      saveGoalTitle: 'Save goal',
+      editGoalTitle: 'Edit daily calorie goal',
+      weightHistoryTitle: 'Weight Trend & History',
+      weightHistoryEmpty: 'No weight logs yet',
+      mealsForDayTitle: 'Daily Meals',
+      loadingMeals: 'Loading meals...',
+      calories: 'Calories',
+      protein: 'Protein',
+      fat: 'Fat',
+      carbs: 'Carbs',
+      gram: 'g',
+      noMealsForDate: 'has no logged meals',
+      portion: 'Portion:',
+      commentTitle: 'Trainer Feedback for',
+      commentPlaceholder:
+        'Write encouragement or advice — client gets a Telegram push...',
+      sendBtn: 'Send',
+      mealLabels: {
+        BREAKFAST: 'Breakfast',
+        LUNCH: 'Lunch',
+        DINNER: 'Dinner',
+        SNACK: 'Snack',
+      } as Record<string, string>,
+      goalLabels: {
+        LOSE_WEIGHT: 'Lose weight',
+        MAINTAIN: 'Maintain',
+        GAIN_WEIGHT: 'Gain weight',
+      } as Record<string, string>,
+      errLoadTrainer: 'Failed to load trainer data',
+      errLoadClient: 'Failed to load client details',
+      errLoadMeals: 'Failed to load meals for selected date',
+      errCodeRegen: 'Failed to regenerate code',
+      errRemindAll: 'Failed to send reminders',
+      msgRemindedAll: 'Reminders sent:',
+      ofText: 'of',
+      msgRemindedOne: 'Reminder sent to',
+      errTgSend: 'Failed to send via Telegram',
+      errNoTg: 'Client has no Telegram linked',
+      msgNoteTg: 'Note saved and sent via Telegram!',
+      msgNoteSaved: 'Note saved!',
+      errNoteSend: 'Failed to send note',
+      errGoalRange: 'Enter a goal between 1000 and 6000 kcal',
+      msgGoalUpdated: 'Goal updated:',
+      errGoalSave: 'Failed to save goal',
+    };
+  }
+
+  // Default: ru
+  return {
+    dateLocale: 'ru-RU',
+    loadingTrainer: 'Загрузка панели тренера...',
+    accessDeniedTitle: 'Доступ только для тренеров',
+    accessDeniedDesc:
+      'У вашего аккаунта нет роли TRAINER. Попросите администратора выдать вам права тренера в панели Admin.',
+    backHome: 'На главную',
+    title: 'Кабинет тренера',
+    subtitle: 'Контроль питания, калорий и прогресса веса ваших участниц',
+    refresh: 'Обновить',
+    remindMissingBtn: 'Напомнить не евшим',
+    sending: 'Отправка...',
+    inviteTitle: 'Ваш инвайт-код для участниц',
+    inviteHint:
+      'Участница вводит этот код в своём Профиле (или переходит по ссылке) и появляется у вас.',
+    copyCode: 'Скопировать код',
+    regenCode: 'Сгенерировать новый код',
+    copyLink: 'Скопировать ссылку',
+    codeCopied: 'Код скопирован!',
+    linkCopied: 'Ссылка-приглашение скопирована!',
+    newCodeMsg: 'Новый код:',
+    total: 'Всего',
+    ate: 'Ели',
+    notEaten: 'Не ели',
+    filterAll: 'Все',
+    filterNone: '🔴 Не ели сегодня',
+    filterOnTrack: '🟢 В норме',
+    filterOver: '🟠 Перебор',
+    searchPlaceholder: 'Поиск по имени, @username...',
+    emptyClients: 'Пока нет подключённых участниц',
+    emptyFilter: 'Никого не найдено по фильтру',
+    emptyHint: 'Отправьте ваш инвайт-код или ссылку-приглашение участницам:',
+    statusNone: '🔴 Не ела сегодня',
+    statusLow: '🟡 Мало записей',
+    statusOnTrack: '🟢 В норме',
+    statusOver: '🟠 Перебор',
+    weightLabel: 'Вес:',
+    heightLabel: 'Рост:',
+    fromStart: 'от старта',
+    mealsCount: 'Приёмов пищи:',
+    kg: 'кг',
+    cm: 'см',
+    kcal: 'ккал',
+    daysShort: 'дн.',
+    streakBadge: 'дн. подряд',
+    allClients: 'Все участники',
+    remindOne: 'Напомнить',
+    loadingCard: 'Загрузка карточки...',
+    goalNotSet: 'Цель не задана',
+    normLabel: 'Норма:',
+    saveGoalTitle: 'Сохранить норму',
+    editGoalTitle: 'Изменить дневную норму калорий',
+    weightHistoryTitle: 'Динамика и история веса',
+    weightHistoryEmpty: 'История замеров веса пока пуста',
+    mealsForDayTitle: 'Рацион за день',
+    loadingMeals: 'Загрузка приёмов пищи...',
+    calories: 'Калории',
+    protein: 'Белки',
+    fat: 'Жиры',
+    carbs: 'Углеводы',
+    gram: 'г',
+    noMealsForDate: 'приёмов пищи не найдено',
+    portion: 'Порция:',
+    commentTitle: 'Комментарий тренера за',
+    commentPlaceholder:
+      'Напишите похвалу или совет — участнице придёт пуш в Telegram...',
+    sendBtn: 'Отправить',
+    mealLabels: {
+      BREAKFAST: 'Завтрак',
+      LUNCH: 'Обед',
+      DINNER: 'Ужин',
+      SNACK: 'Перекус',
+    } as Record<string, string>,
+    goalLabels: {
+      LOSE_WEIGHT: 'Похудение',
+      MAINTAIN: 'Поддержание',
+      GAIN_WEIGHT: 'Набор веса',
+    } as Record<string, string>,
+    errLoadTrainer: 'Не удалось загрузить данные тренера',
+    errLoadClient: 'Ошибка загрузки данных участника',
+    errLoadMeals: 'Не удалось загрузить рацион за выбранную дату',
+    errCodeRegen: 'Ошибка обновления кода',
+    errRemindAll: 'Не удалось отправить напоминания',
+    msgRemindedAll: 'Напоминания отправлены:',
+    ofText: 'из',
+    msgRemindedOne: 'Напоминание отправлено для',
+    errTgSend: 'Не удалось отправить в Telegram',
+    errNoTg: 'У участницы не привязан Telegram-бот',
+    msgNoteTg: 'Комментарий сохранён и отправлен в Telegram!',
+    msgNoteSaved: 'Комментарий сохранён!',
+    errNoteSend: 'Не удалось отправить комментарий',
+    errGoalRange: 'Укажите норму от 1000 до 6000 ккал',
+    msgGoalUpdated: 'Норма обновлена:',
+    errGoalSave: 'Ошибка сохранения нормы',
+  };
 }
 
 export default function TrainerPage() {
   const { user, isLoading: authLoading } = useAuth();
   const params = useParams();
   const locale = (params?.locale as string) || 'ru';
+  const tr = getTrainerText(locale);
 
   const [trainer, setTrainer] = useState<TrainerProfile | null>(null);
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -200,12 +483,12 @@ export default function TrainerPage() {
       if (err?.response?.status === 403 || err?.response?.status === 401) {
         setAccessDenied(true);
       } else {
-        toast.error('Не удалось загрузить данные тренера');
+        toast.error(tr.errLoadTrainer);
       }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [tr.errLoadTrainer]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -227,12 +510,12 @@ export default function TrainerPage() {
       setClientMeals(mealsRes.data);
       setGoalInput(String(detailRes.data.profile?.dailyCalorieGoal ?? 2000));
     } catch {
-      toast.error('Ошибка загрузки данных участника');
+      toast.error(tr.errLoadClient);
     } finally {
       setIsLoadingDetail(false);
       setIsLoadingMeals(false);
     }
-  }, []);
+  }, [tr.errLoadClient]);
 
   const handleOpenClient = (clientId: string) => {
     const today = getTodayStr();
@@ -254,7 +537,7 @@ export default function TrainerPage() {
       );
       setClientMeals(data);
     } catch {
-      toast.error('Не удалось загрузить рацион за выбранную дату');
+      toast.error(tr.errLoadMeals);
     } finally {
       setIsLoadingMeals(false);
     }
@@ -263,14 +546,14 @@ export default function TrainerPage() {
   const handleCopyCode = () => {
     if (!trainer?.inviteCode) return;
     navigator.clipboard.writeText(trainer.inviteCode);
-    toast.success(`Код ${trainer.inviteCode} скопирован!`);
+    toast.success(`${tr.codeCopied} (${trainer.inviteCode})`);
   };
 
   const handleCopyInviteLink = () => {
     if (!trainer?.inviteCode || typeof window === 'undefined') return;
     const url = `${window.location.origin}/${locale}/dashboard?invite=${trainer.inviteCode}`;
     navigator.clipboard.writeText(url);
-    toast.success('Ссылка-приглашение скопирована!');
+    toast.success(tr.linkCopied);
   };
 
   const handleRegenerateCode = async () => {
@@ -278,9 +561,9 @@ export default function TrainerPage() {
     try {
       const { data } = await api.post<{ inviteCode: string }>('/trainer/invite-code/regenerate');
       setTrainer((prev) => (prev ? { ...prev, inviteCode: data.inviteCode } : prev));
-      toast.success(`Новый код: ${data.inviteCode}`);
+      toast.success(`${tr.newCodeMsg} ${data.inviteCode}`);
     } catch {
-      toast.error('Ошибка обновления кода');
+      toast.error(tr.errCodeRegen);
     } finally {
       setIsRegenerating(false);
     }
@@ -292,9 +575,9 @@ export default function TrainerPage() {
       const { data } = await api.post<{ totalMissing: number; sentCount: number }>(
         '/trainer/remind-missing',
       );
-      toast.success(`Напоминания отправлены: ${data.sentCount} из ${data.totalMissing}`);
+      toast.success(`${tr.msgRemindedAll} ${data.sentCount} ${tr.ofText} ${data.totalMissing}`);
     } catch {
-      toast.error('Не удалось отправить напоминания');
+      toast.error(tr.errRemindAll);
     } finally {
       setIsRemindingAll(false);
     }
@@ -311,12 +594,12 @@ export default function TrainerPage() {
         `/trainer/clients/${clientId}/remind`,
       );
       if (data.sent) {
-        toast.success(`Напоминание отправлено для ${name}`);
+        toast.success(`${tr.msgRemindedOne} ${name}`);
       } else {
-        toast.error('Не удалось отправить в Telegram');
+        toast.error(tr.errTgSend);
       }
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'У участницы не привязан Telegram');
+      toast.error(err?.response?.data?.message || tr.errNoTg);
     }
   };
 
@@ -336,16 +619,12 @@ export default function TrainerPage() {
         prev ? { ...prev, notes: [data.note, ...(prev.notes || [])] } : prev,
       );
       setNoteInput('');
-      toast.success(
-        data.notifiedTelegram
-          ? 'Комментарий сохранён и отправлен в Telegram!'
-          : 'Комментарий сохранён!',
-      );
+      toast.success(data.notifiedTelegram ? tr.msgNoteTg : tr.msgNoteSaved);
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Не удалось отправить комментарий',
+          tr.errNoteSend,
       );
     } finally {
       setIsSendingNote(false);
@@ -356,7 +635,7 @@ export default function TrainerPage() {
     if (!selectedClientId) return;
     const val = Number(goalInput);
     if (!val || val < 1000 || val > 6000) {
-      toast.error('Укажите норму от 1000 до 6000 ккал');
+      toast.error(tr.errGoalRange);
       return;
     }
     setIsSavingGoal(true);
@@ -377,9 +656,9 @@ export default function TrainerPage() {
         prev ? { ...prev, dailyCalorieGoal: data.dailyCalorieGoal } : prev,
       );
       setIsEditingGoal(false);
-      toast.success(`Норма обновлена: ${data.dailyCalorieGoal} ккал`);
+      toast.success(`${tr.msgGoalUpdated} ${data.dailyCalorieGoal} ${tr.kcal}`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Ошибка сохранения нормы');
+      toast.error(err?.response?.data?.message || tr.errGoalSave);
     } finally {
       setIsSavingGoal(false);
     }
@@ -390,7 +669,7 @@ export default function TrainerPage() {
       <main className="min-h-screen flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
           <RefreshCw className="w-7 h-7 animate-spin text-indigo-500" />
-          <p className="text-sm font-semibold">Загрузка панели тренера...</p>
+          <p className="text-sm font-semibold">{tr.loadingTrainer}</p>
         </div>
       </main>
     );
@@ -404,18 +683,17 @@ export default function TrainerPage() {
             <AlertCircle size={28} />
           </div>
           <h1 className="text-xl font-black text-slate-900 dark:text-white">
-            Доступ только для тренеров
+            {tr.accessDeniedTitle}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            У вашего аккаунта ({user?.email || 'не авторизован'}) нет роли <b>TRAINER</b>.
-            Попросите администратора выдать вам права тренера в панели Admin.
+            {tr.accessDeniedDesc} ({user?.email || '—'})
           </p>
           <Link
             href="/dashboard"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition-all"
           >
             <ArrowLeft size={14} />
-            На главную
+            {tr.backHome}
           </Link>
         </div>
       </main>
@@ -436,7 +714,7 @@ export default function TrainerPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer"
           >
             <ChevronLeft size={16} />
-            Все участники
+            {tr.allClients}
           </button>
 
           <div className="flex items-center gap-2">
@@ -448,7 +726,7 @@ export default function TrainerPage() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-xs font-bold hover:bg-amber-500/20 transition-all cursor-pointer"
               >
                 <Bell size={13} />
-                Напомнить
+                {tr.remindOne}
               </button>
             )}
             {clientDetails?.telegramUsername && (
@@ -466,7 +744,7 @@ export default function TrainerPage() {
         </div>
 
         {isLoadingDetail && !clientDetails ? (
-          <div className="p-12 text-center text-slate-400 text-sm">Загрузка карточки...</div>
+          <div className="p-12 text-center text-slate-400 text-sm">{tr.loadingCard}</div>
         ) : clientDetails && (
           <>
             {/* Client Profile Header Card */}
@@ -479,26 +757,26 @@ export default function TrainerPage() {
                     </h1>
                     {(clientDetails.streakDays ?? 0) > 0 && (
                       <span className="px-2.5 py-1 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 text-xs font-extrabold">
-                        🔥 {clientDetails.streakDays} дн. подряд
+                        🔥 {clientDetails.streakDays} {tr.streakBadge}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {clientDetails.email} ·{' '}
                     {clientDetails.profile?.goal
-                      ? GOAL_LABEL[clientDetails.profile.goal]
-                      : 'Цель не задана'}
+                      ? tr.goalLabels[clientDetails.profile.goal]
+                      : tr.goalNotSet}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold flex items-center gap-1.5">
                     <Ruler size={14} className="text-indigo-500" />
-                    <span>{clientDetails.profile?.heightCm ?? '—'} см</span>
+                    <span>{clientDetails.profile?.heightCm ?? '—'} {tr.cm}</span>
                   </div>
                   <div className="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold flex items-center gap-1.5">
                     <Scale size={14} className="text-emerald-500" />
-                    <span>{clientDetails.profile?.weightKg ?? '—'} кг</span>
+                    <span>{clientDetails.profile?.weightKg ?? '—'} {tr.kg}</span>
                   </div>
 
                   {isEditingGoal ? (
@@ -515,7 +793,7 @@ export default function TrainerPage() {
                         onClick={handleSaveGoal}
                         disabled={isSavingGoal}
                         className="p-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-50"
-                        title="Сохранить норму"
+                        title={tr.saveGoalTitle}
                       >
                         <Check size={13} />
                       </button>
@@ -530,10 +808,10 @@ export default function TrainerPage() {
                     <button
                       onClick={() => setIsEditingGoal(true)}
                       className="px-3.5 py-2 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 border border-amber-500/20 cursor-pointer transition-all"
-                      title="Изменить дневную норму калорий"
+                      title={tr.editGoalTitle}
                     >
                       <Flame size={14} />
-                      <span>Норма: {clientDetails.profile?.dailyCalorieGoal ?? 2000} ккал</span>
+                      <span>{tr.normLabel} {clientDetails.profile?.dailyCalorieGoal ?? 2000} {tr.kcal}</span>
                       <Edit3 size={12} className="opacity-70" />
                     </button>
                   )}
@@ -544,13 +822,13 @@ export default function TrainerPage() {
               <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800 space-y-3">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Scale size={14} className="text-emerald-500" />
-                  Динамика и история веса ({clientDetails.weightHistory.length})
+                  {tr.weightHistoryTitle} ({clientDetails.weightHistory.length})
                 </h2>
 
                 <WeightChart data={clientDetails.weightHistory} />
 
                 {clientDetails.weightHistory.length === 0 ? (
-                  <p className="text-xs text-slate-400">История замеров веса пока пуста</p>
+                  <p className="text-xs text-slate-400">{tr.weightHistoryEmpty}</p>
                 ) : (
                   <div className="flex gap-2.5 overflow-x-auto pb-2">
                     {clientDetails.weightHistory.map((w, idx) => {
@@ -562,13 +840,13 @@ export default function TrainerPage() {
                           className="shrink-0 px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-slate-950/60 border border-gray-200/70 dark:border-slate-800 min-w-[115px]"
                         >
                           <p className="text-[10px] text-slate-400 font-semibold">
-                            {new Date(w.recordedAt).toLocaleDateString('ru-RU', {
+                            {new Date(w.recordedAt).toLocaleDateString(tr.dateLocale, {
                               day: '2-digit',
                               month: 'short',
                             })}
                           </p>
                           <p className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-                            {w.weightKg} кг
+                            {w.weightKg} {tr.kg}
                           </p>
                           {diff !== 0 && (
                             <p
@@ -577,7 +855,7 @@ export default function TrainerPage() {
                               }`}
                             >
                               {diff < 0 ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
-                              {diff > 0 ? `+${diff}` : diff} кг
+                              {diff > 0 ? `+${diff}` : diff} {tr.kg}
                             </p>
                           )}
                         </div>
@@ -593,7 +871,7 @@ export default function TrainerPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h2 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Calendar size={16} className="text-indigo-500" />
-                  Рацион за день
+                  {tr.mealsForDayTitle}
                 </h2>
                 <input
                   type="date"
@@ -609,8 +887,8 @@ export default function TrainerPage() {
                 {clientDetails.weeklySummary.map((d) => {
                   const isActive = d.date === selectedDate;
                   const dt = new Date(`${d.date}T12:00:00`);
-                  const dayLabel = dt.toLocaleDateString('ru-RU', { weekday: 'short' });
-                  const numLabel = dt.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+                  const dayLabel = dt.toLocaleDateString(tr.dateLocale, { weekday: 'short' });
+                  const numLabel = dt.toLocaleDateString(tr.dateLocale, { day: '2-digit', month: '2-digit' });
                   return (
                     <button
                       key={d.date}
@@ -635,34 +913,34 @@ export default function TrainerPage() {
 
               {/* Meals List for Selected Date */}
               {isLoadingMeals ? (
-                <div className="py-10 text-center text-xs text-slate-400">Загрузка приёмов пищи...</div>
+                <div className="py-10 text-center text-xs text-slate-400">{tr.loadingMeals}</div>
               ) : clientMeals && (
                 <div className="space-y-4 pt-2">
                   {/* Day Summary Banner */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-                      <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Калории</p>
+                      <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">{tr.calories}</p>
                       <p className="text-base font-black text-slate-900 dark:text-white">
                         {clientMeals.summary.totalCalories} / {clientMeals.dailyCalorieGoal}
                       </p>
                     </div>
                     <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20">
-                      <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase">Белки</p>
-                      <p className="text-base font-black text-slate-900 dark:text-white">{clientMeals.summary.totalProtein} г</p>
+                      <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase">{tr.protein}</p>
+                      <p className="text-base font-black text-slate-900 dark:text-white">{clientMeals.summary.totalProtein} {tr.gram}</p>
                     </div>
                     <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20">
-                      <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Жиры</p>
-                      <p className="text-base font-black text-slate-900 dark:text-white">{clientMeals.summary.totalFat} г</p>
+                      <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">{tr.fat}</p>
+                      <p className="text-base font-black text-slate-900 dark:text-white">{clientMeals.summary.totalFat} {tr.gram}</p>
                     </div>
                     <div className="p-3 rounded-2xl bg-purple-500/10 border border-purple-500/20">
-                      <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase">Углеводы</p>
-                      <p className="text-base font-black text-slate-900 dark:text-white">{clientMeals.summary.totalCarbs} г</p>
+                      <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase">{tr.carbs}</p>
+                      <p className="text-base font-black text-slate-900 dark:text-white">{clientMeals.summary.totalCarbs} {tr.gram}</p>
                     </div>
                   </div>
 
                   {clientMeals.logs.length === 0 ? (
                     <div className="p-8 rounded-2xl bg-slate-50 dark:bg-slate-950/40 text-center text-xs text-slate-400">
-                      За {selectedDate} приёмов пищи не найдено
+                      {selectedDate} — {tr.noMealsForDate}
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -690,18 +968,18 @@ export default function TrainerPage() {
                               <div className="flex items-center gap-2">
                                 <span className="text-base">{MEAL_EMOJI[log.mealType] || '🍽️'}</span>
                                 <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                  {MEAL_LABEL[log.mealType] || log.mealType}
+                                  {tr.mealLabels[log.mealType] || log.mealType}
                                 </span>
                                 <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
                                   <Clock size={11} />
-                                  {new Date(log.loggedAt).toLocaleTimeString('ru-RU', {
+                                  {new Date(log.loggedAt).toLocaleTimeString(tr.dateLocale, {
                                     hour: '2-digit',
                                     minute: '2-digit',
                                   })}
                                 </span>
                               </div>
                               <span className="text-xs font-black text-rose-600 dark:text-rose-400">
-                                🔥 {Math.round(log.calories)} ккал
+                                🔥 {Math.round(log.calories)} {tr.kcal}
                               </span>
                             </div>
 
@@ -709,7 +987,7 @@ export default function TrainerPage() {
                               {log.foodName}
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                              Порция: {log.portionSize} · Б: {Math.round(log.protein)}г · Ж: {Math.round(log.fat)}г · У: {Math.round(log.carbs)}г
+                              {tr.portion} {log.portionSize} · {tr.protein}: {Math.round(log.protein)}{tr.gram} · {tr.fat}: {Math.round(log.fat)}{tr.gram} · {tr.carbs}: {Math.round(log.carbs)}{tr.gram}
                             </p>
 
                             {log.healthAdvice && (
@@ -727,7 +1005,7 @@ export default function TrainerPage() {
                   {/* Trainer Feedback / Notes Section */}
                   <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800 space-y-3">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-500 flex items-center gap-1.5">
-                      💬 Комментарий тренера за {selectedDate}
+                      💬 {tr.commentTitle} {selectedDate}
                     </h3>
 
                     <form onSubmit={handleSendNote} className="flex flex-col sm:flex-row gap-2">
@@ -735,7 +1013,7 @@ export default function TrainerPage() {
                         type="text"
                         value={noteInput}
                         onChange={(e) => setNoteInput(e.target.value)}
-                        placeholder="Напишите похвалу или совет — участнице придёт пуш в Telegram..."
+                        placeholder={tr.commentPlaceholder}
                         className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                       />
                       <button
@@ -744,7 +1022,7 @@ export default function TrainerPage() {
                         className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
                       >
                         <Send size={13} />
-                        {isSendingNote ? 'Отправка...' : 'Отправить'}
+                        {isSendingNote ? tr.sending : tr.sendBtn}
                       </button>
                     </form>
 
@@ -757,7 +1035,7 @@ export default function TrainerPage() {
                           >
                             <p className="font-medium">{n.message}</p>
                             <span className="text-[10px] text-slate-400 shrink-0">
-                              {new Date(n.createdAt).toLocaleTimeString('ru-RU', {
+                              {new Date(n.createdAt).toLocaleTimeString(tr.dateLocale, {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
@@ -825,10 +1103,10 @@ export default function TrainerPage() {
           </Link>
           <div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-              🏋️ Кабинет тренера
+              🏋️ {tr.title}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Контроль питания, калорий и прогресса веса ваших участниц
+              {tr.subtitle}
             </p>
           </div>
         </div>
@@ -842,8 +1120,8 @@ export default function TrainerPage() {
             >
               <Bell size={14} />
               {isRemindingAll
-                ? 'Отправка...'
-                : `Напомнить не евшим (${notEatenCount})`}
+                ? tr.sending
+                : `${tr.remindMissingBtn} (${notEatenCount})`}
             </button>
           )}
           <button
@@ -851,7 +1129,7 @@ export default function TrainerPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
           >
             <RefreshCw size={14} />
-            Обновить
+            {tr.refresh}
           </button>
         </div>
       </div>
@@ -861,7 +1139,7 @@ export default function TrainerPage() {
         <div className="lg:col-span-2 glass p-5 rounded-3xl dark:bg-slate-900/60 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-500">
-              Ваш инвайт-код для участниц
+              {tr.inviteTitle}
             </p>
             <div className="flex items-center gap-3">
               <span className="text-2xl font-black tracking-widest text-slate-900 dark:text-white font-mono">
@@ -870,7 +1148,7 @@ export default function TrainerPage() {
               <button
                 onClick={handleCopyCode}
                 className="p-2 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 cursor-pointer transition-all"
-                title="Скопировать код"
+                title={tr.copyCode}
               >
                 <Copy size={16} />
               </button>
@@ -878,13 +1156,13 @@ export default function TrainerPage() {
                 onClick={handleRegenerateCode}
                 disabled={isRegenerating}
                 className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer transition-all disabled:opacity-50"
-                title="Сгенерировать новый код"
+                title={tr.regenCode}
               >
                 <RefreshCw size={15} className={isRegenerating ? 'animate-spin' : ''} />
               </button>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Участница вводит этот код в своём Профиле (или переходит по ссылке) и появляется у вас.
+              {tr.inviteHint}
             </p>
           </div>
 
@@ -893,21 +1171,21 @@ export default function TrainerPage() {
             className="shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
           >
             <Copy size={14} />
-            Скопировать ссылку
+            {tr.copyLink}
           </button>
         </div>
 
         <div className="glass p-5 rounded-3xl dark:bg-slate-900/60 dark:border-slate-800 grid grid-cols-3 gap-2 text-center items-center">
           <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase">Всего</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase">{tr.total}</p>
             <p className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">{clients.length}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold text-emerald-500 uppercase">Ели</p>
+            <p className="text-[10px] font-bold text-emerald-500 uppercase">{tr.ate}</p>
             <p className="text-2xl font-black text-emerald-500 mt-0.5">{ateTodayCount}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold text-rose-500 uppercase">Не ели</p>
+            <p className="text-[10px] font-bold text-rose-500 uppercase">{tr.notEaten}</p>
             <p className="text-2xl font-black text-rose-500 mt-0.5">{notEatenCount}</p>
           </div>
         </div>
@@ -917,10 +1195,10 @@ export default function TrainerPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 flex-wrap">
           {([
-            { id: 'ALL', label: `Все (${clients.length})` },
-            { id: 'NONE', label: `🔴 Не ели сегодня (${notEatenCount})` },
-            { id: 'ON_TRACK', label: '🟢 В норме' },
-            { id: 'OVER', label: '🟠 Перебор' },
+            { id: 'ALL', label: `${tr.filterAll} (${clients.length})` },
+            { id: 'NONE', label: `${tr.filterNone} (${notEatenCount})` },
+            { id: 'ON_TRACK', label: tr.filterOnTrack },
+            { id: 'OVER', label: tr.filterOver },
           ] as const).map((tab) => (
             <button
               key={tab.id}
@@ -942,7 +1220,7 @@ export default function TrainerPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Поиск по имени, @username..."
+            placeholder={tr.searchPlaceholder}
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
           />
         </div>
@@ -953,14 +1231,11 @@ export default function TrainerPage() {
         <div className="glass p-12 rounded-3xl dark:bg-slate-900/60 dark:border-slate-800 text-center space-y-2">
           <Users size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-            {clients.length === 0
-              ? 'Пока нет подключённых участниц'
-              : 'Никого не найдено по фильтру'}
+            {clients.length === 0 ? tr.emptyClients : tr.emptyFilter}
           </p>
           {clients.length === 0 && (
             <p className="text-xs text-slate-400 max-w-md mx-auto">
-              Отправьте ваш инвайт-код <b>{trainer?.inviteCode}</b> или ссылку-приглашение участницам,
-              чтобы они подключились к вашему кабинету.
+              {tr.emptyHint} <b>{trainer?.inviteCode}</b>
             </p>
           )}
         </div>
@@ -986,7 +1261,7 @@ export default function TrainerPage() {
                       </h3>
                       {(client.streakDays ?? 0) > 0 && (
                         <span className="px-2 py-0.5 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[10px] font-extrabold">
-                          🔥 {client.streakDays} дн.
+                          🔥 {client.streakDays} {tr.daysShort}
                         </span>
                       )}
                     </div>
@@ -1001,7 +1276,7 @@ export default function TrainerPage() {
                         type="button"
                         onClick={(e) => handleRemindSingle(e, client.id, client.name)}
                         className="p-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/20 cursor-pointer"
-                        title="Напомнить в Telegram"
+                        title={tr.remindOne}
                       >
                         <Bell size={13} />
                       </button>
@@ -1009,22 +1284,22 @@ export default function TrainerPage() {
 
                     {client.today.status === 'NONE' && (
                       <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                        🔴 Не ела сегодня
+                        {tr.statusNone}
                       </span>
                     )}
                     {client.today.status === 'LOW' && (
                       <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                        🟡 Мало записей
+                        {tr.statusLow}
                       </span>
                     )}
                     {client.today.status === 'ON_TRACK' && (
                       <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                        <CheckCircle2 size={11} /> В норме
+                        <CheckCircle2 size={11} /> {tr.statusOnTrack.replace('🟢 ', '')}
                       </span>
                     )}
                     {client.today.status === 'OVER' && (
                       <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-                        🟠 Перебор
+                        {tr.statusOver}
                       </span>
                     )}
                   </div>
@@ -1033,7 +1308,7 @@ export default function TrainerPage() {
                 {/* Weight & Height */}
                 <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300 flex-wrap">
                   <span className="font-semibold">
-                    Вес: <b>{client.currentWeightKg ?? '—'} кг</b>
+                    {tr.weightLabel} <b>{client.currentWeightKg ?? '—'} {tr.kg}</b>
                   </span>
                   {client.weightDelta !== 0 && (
                     <span
@@ -1043,11 +1318,11 @@ export default function TrainerPage() {
                           : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                       }`}
                     >
-                      {client.weightDelta > 0 ? `+${client.weightDelta}` : client.weightDelta} кг от старта
+                      {client.weightDelta > 0 ? `+${client.weightDelta}` : client.weightDelta} {tr.kg} {tr.fromStart}
                     </span>
                   )}
                   <span className="text-slate-400">
-                    Рост: {client.heightCm ?? '—'} см
+                    {tr.heightLabel} {client.heightCm ?? '—'} {tr.cm}
                   </span>
                 </div>
 
@@ -1056,10 +1331,10 @@ export default function TrainerPage() {
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <Utensils size={12} className="text-emerald-500" />
-                      Приёмов пищи: {client.today.mealsCount}
+                      {tr.mealsCount} {client.today.mealsCount}
                     </span>
                     <span className="font-black text-slate-900 dark:text-white">
-                      {client.today.calories} / {client.dailyCalorieGoal} ккал
+                      {client.today.calories} / {client.dailyCalorieGoal} {tr.kcal}
                     </span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
