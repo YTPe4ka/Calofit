@@ -3,6 +3,7 @@ import {
   IsEnum,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -17,11 +18,12 @@ export class ConfirmMealDto {
   @IsNotEmpty()
   analysisId: string;
 
-  @ApiProperty({ enum: MealType, example: MealType.LUNCH })
+  @ApiProperty({ enum: MealType, example: MealType.LUNCH, required: false })
+  @IsOptional()
   @IsEnum(MealType, {
     message: "mealType: BREAKFAST, LUNCH, DINNER yoki SNACK bo'lishi kerak",
   })
-  mealType: MealType;
+  mealType?: MealType;
 
   @ApiProperty({ example: 'Palov', minLength: 1, maxLength: 255 })
   @IsString()

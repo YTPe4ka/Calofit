@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -87,13 +88,39 @@ export class MealController {
     return this.mealService.analyze(userId, file, locale);
   }
 
+  @Get('detect-meal-type')
+  @ApiOperation({ summary: 'IP va vaqt bo‘yicha ovqat turini aniqlash' })
+  detectMealType(@Req() req: any) {
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip;
+    const tzHeader = req.headers['x-tz-offset'];
+    const tzOffset =
+      tzHeader !== undefined && !isNaN(Number(tzHeader))
+        ? Number(tzHeader)
+        : undefined;
+    return this.mealService.detectTimezoneAndMealType(ip, tzOffset);
+  }
+
   @Post('confirm')
   @ApiOperation({ summary: 'AI tahlilini tasdiqlash va log ga saqlash' })
   @ApiResponse({ status: 201, description: 'Meal log saqlandi' })
   @ApiResponse({ status: 404, description: 'Tahlil topilmadi' })
   @ApiResponse({ status: 409, description: 'Allaqachon tasdiqlangan' })
-  confirm(@CurrentUser('id') userId: string, @Body() dto: ConfirmMealDto) {
-    return this.mealService.confirm(userId, dto);
+  confirm(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ConfirmMealDto,
+    @Req() req: any,
+  ) {
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip;
+    const tzHeader = req.headers['x-tz-offset'];
+    const tzOffset =
+      tzHeader !== undefined && !isNaN(Number(tzHeader))
+        ? Number(tzHeader)
+        : undefined;
+    return this.mealService.confirm(userId, dto, ip, tzOffset);
   }
 
   @Get()

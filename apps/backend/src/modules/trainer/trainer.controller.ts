@@ -116,4 +116,13 @@ export class TrainerController {
   ) {
     return this.trainerService.remindClient(userId, clientId);
   }
+
+  @Post('clients/:clientId/praise')
+  @ApiOperation({ summary: 'Отправить похвалу в Telegram участнице' })
+  praiseClient(
+    @CurrentUser('id') userId: string,
+    @Param('clientId') clientId: string,
+  ) {
+    return this.trainerService.praiseClient(userId, clientId);
+  }
 }

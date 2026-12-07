@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -86,6 +86,18 @@ export default function AnalyzePage() {
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [selectedMeal, setSelectedMeal] = useState<string>('LUNCH');
+
+  // Auto-detect meal type from IP / local time so user doesn't have to pick manually
+  useEffect(() => {
+    api
+      .get<{ suggestedMealType: string }>('/meals/detect-meal-type')
+      .then((res) => {
+        if (res.data?.suggestedMealType) {
+          setSelectedMeal(res.data.suggestedMealType);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Editable fields
   const [editValues, setEditValues] = useState({
@@ -220,14 +232,18 @@ export default function AnalyzePage() {
   // ─── Confirm Mutation ──────────────────────────────
   const confirmMutation = useMutation({
     mutationFn: async () => {
-      await api.post('/meals/confirm', {
+      const { data } = await api.post('/meals/confirm', {
         analysisId: result!.analysisId,
         mealType: selectedMeal,
         ...editValues,
       });
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      if (data?.behaviorFeedback?.message) {
+        toast.success(data.behaviorFeedback.message, { duration: 5000 });
+      }
       toast.success(t('success_save'));
       router.push('/dashboard');
     },

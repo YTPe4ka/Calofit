@@ -54,6 +54,13 @@ interface ClientSummary {
   startWeightKg: number | null;
   weightDelta: number;
   streakDays?: number;
+  behavior?: {
+    alerts: Array<'LATE_NIGHT' | 'JUNK_STREAK' | 'OVER_STREAK'>;
+    rating: 'STAR' | 'NEEDS_MOTIVATION' | 'NORMAL';
+    lateNightCount?: number;
+    junkCount?: number;
+    overDays?: number;
+  };
   goal: 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_WEIGHT' | null;
   dailyCalorieGoal: number;
   today: {
@@ -74,6 +81,13 @@ interface ClientDetails {
   telegramUsername: string | null;
   hasTelegram?: boolean;
   streakDays?: number;
+  behavior?: {
+    alerts: Array<'LATE_NIGHT' | 'JUNK_STREAK' | 'OVER_STREAK'>;
+    rating: 'STAR' | 'NEEDS_MOTIVATION' | 'NORMAL';
+    lateNightCount?: number;
+    junkCount?: number;
+    overDays?: number;
+  };
   name: string;
   profile: {
     name: string;
@@ -172,6 +186,14 @@ function getTrainerText(locale: string) {
       filterNone: '🔴 Bugun kiritmagan',
       filterOnTrack: '🟢 Me’yorda',
       filterOver: '🟠 Oshib ketgan',
+      filterStar: '⭐ Zo‘r natija',
+      filterMotivate: '⚠️ Motivatsiya kerak',
+      badgeStar: '⭐ Zo‘r!',
+      badgeLateNight: '🌙 Kechasi yeydi',
+      badgeJunk: '🍦 Shirinlik/Fastfud',
+      badgeOverStreak: '⚠️ Ko‘p oshib ketdi',
+      praiseBtn: 'Maqtash',
+      praiseSent: 'Maqtov Telegramga yuborildi:',
       searchPlaceholder: 'Ism, @username bo‘yicha qidirish...',
       emptyClients: 'Hozircha ulangan ishtirokchilar yo‘q',
       emptyFilter: 'Filtr bo‘yicha hech kim topilmadi',
@@ -270,6 +292,14 @@ function getTrainerText(locale: string) {
       filterNone: '🔴 No meals today',
       filterOnTrack: '🟢 On track',
       filterOver: '🟠 Over limit',
+      filterStar: '⭐ Star clients',
+      filterMotivate: '⚠️ Needs motivation',
+      badgeStar: '⭐ Great job!',
+      badgeLateNight: '🌙 Late-night eater',
+      badgeJunk: '🍦 Sweets/Fast food',
+      badgeOverStreak: '⚠️ Over limit streak',
+      praiseBtn: 'Praise',
+      praiseSent: 'Praise sent via Telegram to',
       searchPlaceholder: 'Search by name, @username...',
       emptyClients: 'No connected clients yet',
       emptyFilter: 'No clients match this filter',
@@ -368,6 +398,14 @@ function getTrainerText(locale: string) {
     filterNone: '🔴 Не ели сегодня',
     filterOnTrack: '🟢 В норме',
     filterOver: '🟠 Перебор',
+    filterStar: '⭐ Молодцы',
+    filterMotivate: '⚠️ Мотивировать',
+    badgeStar: '⭐ Молодец!',
+    badgeLateNight: '🌙 Ест ночью',
+    badgeJunk: '🍦 Сладкое/фастфуд',
+    badgeOverStreak: '⚠️ Частый перебор',
+    praiseBtn: 'Похвалить',
+    praiseSent: 'Похвала отправлена в Telegram:',
     searchPlaceholder: 'Поиск по имени, @username...',
     emptyClients: 'Пока нет подключённых участниц',
     emptyFilter: 'Никого не найдено по фильтру',
@@ -449,7 +487,7 @@ export default function TrainerPage() {
   const [accessDenied, setAccessDenied] = useState(false);
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'NONE' | 'ON_TRACK' | 'OVER'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'NONE' | 'ON_TRACK' | 'OVER' | 'STAR' | 'MOTIVATE'>('ALL');
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isRemindingAll, setIsRemindingAll] = useState(false);
 
@@ -595,6 +633,26 @@ export default function TrainerPage() {
       );
       if (data.sent) {
         toast.success(`${tr.msgRemindedOne} ${name}`);
+      } else {
+        toast.error(tr.errTgSend);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || tr.errNoTg);
+    }
+  };
+
+  const handlePraiseSingle = async (
+    e: React.MouseEvent,
+    clientId: string,
+    name: string,
+  ) => {
+    e.stopPropagation();
+    try {
+      const { data } = await api.post<{ sent: boolean }>(
+        `/trainer/clients/${clientId}/praise`,
+      );
+      if (data.sent) {
+        toast.success(`${tr.praiseSent} ${name}`);
       } else {
         toast.error(tr.errTgSend);
       }
@@ -1082,7 +1140,13 @@ export default function TrainerPage() {
       (c.telegramUsername || '').toLowerCase().includes(search.toLowerCase());
 
     const matchesStatus =
-      statusFilter === 'ALL' || c.today.status === statusFilter;
+      statusFilter === 'ALL'
+        ? true
+        : statusFilter === 'STAR'
+          ? c.behavior?.rating === 'STAR'
+          : statusFilter === 'MOTIVATE'
+            ? c.behavior?.rating === 'NEEDS_MOTIVATION'
+            : c.today.status === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
@@ -1197,6 +1261,8 @@ export default function TrainerPage() {
           {([
             { id: 'ALL', label: `${tr.filterAll} (${clients.length})` },
             { id: 'NONE', label: `${tr.filterNone} (${notEatenCount})` },
+            { id: 'STAR', label: tr.filterStar },
+            { id: 'MOTIVATE', label: tr.filterMotivate },
             { id: 'ON_TRACK', label: tr.filterOnTrack },
             { id: 'OVER', label: tr.filterOver },
           ] as const).map((tab) => (
@@ -1271,6 +1337,17 @@ export default function TrainerPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    {client.behavior?.rating === 'STAR' && client.hasTelegram && (
+                      <button
+                        type="button"
+                        onClick={(e) => handlePraiseSingle(e, client.id, client.name)}
+                        className="px-2 py-1 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold cursor-pointer"
+                        title={tr.praiseBtn}
+                      >
+                        👏 {tr.praiseBtn}
+                      </button>
+                    )}
+
                     {client.today.status === 'NONE' && client.hasTelegram && (
                       <button
                         type="button"
@@ -1325,6 +1402,32 @@ export default function TrainerPage() {
                     {tr.heightLabel} {client.heightCm ?? '—'} {tr.cm}
                   </span>
                 </div>
+
+                {/* Behavior Alerts / Star Badge */}
+                {(client.behavior?.rating === 'STAR' || (client.behavior?.alerts?.length ?? 0) > 0) && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {client.behavior?.rating === 'STAR' && (
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-extrabold">
+                        {tr.badgeStar}
+                      </span>
+                    )}
+                    {client.behavior?.alerts?.includes('LATE_NIGHT') && (
+                      <span className="px-2 py-0.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-extrabold">
+                        {tr.badgeLateNight}
+                      </span>
+                    )}
+                    {client.behavior?.alerts?.includes('JUNK_STREAK') && (
+                      <span className="px-2 py-0.5 rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20 text-[10px] font-extrabold">
+                        {tr.badgeJunk}
+                      </span>
+                    )}
+                    {client.behavior?.alerts?.includes('OVER_STREAK') && (
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-extrabold">
+                        {tr.badgeOverStreak}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Today Progress Bar */}
                 <div className="space-y-1.5">

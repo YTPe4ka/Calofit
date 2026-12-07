@@ -75,6 +75,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
   const [weightHistory, setWeightHistory] = useState<Array<{ id: string; weightKg: number; recordedAt: string }>>([]);
   const [streakDays, setStreakDays] = useState<number>(0);
   const [trainerNotes, setTrainerNotes] = useState<Array<{ id: string; date: string; message: string; trainerName: string; createdAt: string }>>([]);
+  const [behaviorStatus, setBehaviorStatus] = useState<{ alerts: string[]; rating: 'STAR' | 'NEEDS_MOTIVATION' | 'NORMAL' } | null>(null);
 
   useEffect(() => {
     Promise.resolve(params).then((resolved) => {
@@ -114,6 +115,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
         .then((res) => {
           setStreakDays(res.data?.streakDays || 0);
           setTrainerNotes(res.data?.notes || []);
+          setBehaviorStatus(res.data?.behavior || null);
         })
         .catch(() => {});
     }
@@ -600,6 +602,52 @@ export default function DashboardPage({ params }: { params: { locale: string } }
               </button>
             </div>
           </div>
+
+          {/* Smart Praise / Motivation Banner */}
+          {behaviorStatus && behaviorStatus.rating !== 'NORMAL' && (
+            <div
+              className={`glass rounded-3xl p-4 border flex items-center gap-3 ${
+                behaviorStatus.rating === 'STAR'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 dark:bg-emerald-950/20'
+                  : 'border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/20'
+              }`}
+            >
+              <span className="text-2xl shrink-0">
+                {behaviorStatus.rating === 'STAR' ? '🌟' : '💪'}
+              </span>
+              <div className="text-xs">
+                {behaviorStatus.rating === 'STAR' ? (
+                  <p className="font-bold text-emerald-800 dark:text-emerald-300">
+                    {locale === 'ru'
+                      ? 'Браво! Ты отлично держишь баланс питания и калорий — так держать! 💚'
+                      : locale === 'uz'
+                        ? 'Barakalla! Ovqatlanish va kaloriya me’yorini zo‘r saqlayapsiz — davom eting! 💚'
+                        : 'Awesome job! You are keeping a great calorie and nutrition balance! 💚'}
+                  </p>
+                ) : (
+                  <p className="font-bold text-amber-800 dark:text-amber-300">
+                    {behaviorStatus.alerts.includes('LATE_NIGHT')
+                      ? locale === 'ru'
+                        ? '🌙 Заметили ночные перекусы! Попробуй ужинать чуть раньше — уже завтра почувствуешь лёгкость.'
+                        : locale === 'uz'
+                          ? '🌙 Kechki ovqatlanish kuzatildi! Ertaroq ovqatlanishga harakat qiling — ertaga yengillik his qilasiz.'
+                          : '🌙 Late-night meals detected! Try eating dinner a bit earlier for better rest.'
+                      : behaviorStatus.alerts.includes('JUNK_STREAK')
+                        ? locale === 'ru'
+                          ? '🍦 Много сладкого/фастфуда за последнее время. Добавь больше белка и овощей — ты сможешь!'
+                          : locale === 'uz'
+                            ? '🍦 Oxirgi kunlarda shirinlik/fastfud ko‘payib ketdi. Ko‘proq oqsil va sabzavot qo‘shing — uddalaysiz!'
+                            : '🍦 Lots of sweets/fast food lately. Add more protein and veggies — you got this!'
+                        : locale === 'ru'
+                          ? '🔥 Не сдавайся! Небольшой перебор бывает у всех — сегодня отличный день вернуться в баланс.'
+                          : locale === 'uz'
+                            ? '🔥 Bo‘shashmang! Bugun yana me’yorga qaytish uchun ajoyib kun.'
+                            : '🔥 Keep going! Today is a great day to get back on track.'}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Trainer Notes Banner */}
           {trainerNotes.length > 0 && (
