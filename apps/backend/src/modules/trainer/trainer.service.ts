@@ -572,8 +572,9 @@ export class TrainerService {
       const trainerName =
         trainer.profile?.name || trainer.telegramUsername || 'Ваш тренер';
       const tgText =
-        `💬 <b>Комментарий от тренера (${trainerName})</b> за <b>${dateStr}</b>:\n\n` +
-        `«${message}»`;
+        `🔔 <b>У тебя новое уведомление от тренера (${trainerName})</b> за <b>${dateStr}</b>!\n\n` +
+        `💬 «${message}»\n\n` +
+        `Нажми кнопку ниже, чтобы посмотреть подробнее в CaloFit 👇`;
       notifiedTelegram = await this.telegramService.sendDirectNotification(
         client.telegramChatId,
         tgText,

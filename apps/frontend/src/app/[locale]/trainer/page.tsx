@@ -341,8 +341,12 @@ export default function TrainerPage() {
           ? 'Комментарий сохранён и отправлен в Telegram!'
           : 'Комментарий сохранён!',
       );
-    } catch {
-      toast.error('Не удалось отправить комментарий');
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Не удалось отправить комментарий',
+      );
     } finally {
       setIsSendingNote(false);
     }
