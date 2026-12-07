@@ -89,8 +89,11 @@ export default function AnalyzePage() {
 
   // Auto-detect meal type from IP / local time so user doesn't have to pick manually
   useEffect(() => {
+    const tzOffset = typeof window !== 'undefined' ? -new Date().getTimezoneOffset() : 300;
     api
-      .get<{ suggestedMealType: string }>('/meals/detect-meal-type')
+      .get<{ suggestedMealType: string }>('/meals/detect-meal-type', {
+        params: { tzOffset },
+      })
       .then((res) => {
         if (res.data?.suggestedMealType) {
           setSelectedMeal(res.data.suggestedMealType);

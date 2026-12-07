@@ -90,14 +90,14 @@ export class MealController {
 
   @Get('detect-meal-type')
   @ApiOperation({ summary: 'IP va vaqt bo‘yicha ovqat turini aniqlash' })
-  detectMealType(@Req() req: any) {
+  detectMealType(@Req() req: any, @Query('tzOffset') tzOffsetQuery?: string) {
     const ip =
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
       req.ip;
-    const tzHeader = req.headers['x-tz-offset'];
+    const tzRaw = tzOffsetQuery ?? req.headers['x-tz-offset'];
     const tzOffset =
-      tzHeader !== undefined && !isNaN(Number(tzHeader))
-        ? Number(tzHeader)
+      tzRaw !== undefined && !isNaN(Number(tzRaw))
+        ? Number(tzRaw)
         : undefined;
     return this.mealService.detectTimezoneAndMealType(ip, tzOffset);
   }

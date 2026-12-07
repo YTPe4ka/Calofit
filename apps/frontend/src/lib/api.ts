@@ -36,8 +36,6 @@ api.interceptors.request.use(
     config.baseURL = getApiBaseUrl();
 
     if (typeof window !== 'undefined') {
-      config.headers['x-tz-offset'] = String(-new Date().getTimezoneOffset());
-
       const token = localStorage.getItem('accessToken');
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;

@@ -34,6 +34,7 @@ async function bootstrap() {
       'X-Requested-With',
       'x-admin-key',
       'x-refresh-token',
+      'x-tz-offset',
       'Origin',
     ],
   });
