@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { Link } from '@/i18n/routing';
+import { WeightChart } from '@/components/WeightChart';
 import {
   Users,
   Copy,
@@ -26,6 +27,10 @@ import {
   Sparkles,
   ArrowLeft,
   X,
+  Bell,
+  Send,
+  Edit3,
+  Check,
 } from 'lucide-react';
 
 interface TrainerProfile {
@@ -41,12 +46,14 @@ interface ClientSummary {
   id: string;
   email: string;
   telegramUsername: string | null;
+  hasTelegram?: boolean;
   name: string;
   gender: 'MALE' | 'FEMALE' | null;
   heightCm: number | null;
   currentWeightKg: number | null;
   startWeightKg: number | null;
   weightDelta: number;
+  streakDays?: number;
   goal: 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_WEIGHT' | null;
   dailyCalorieGoal: number;
   today: {
@@ -65,6 +72,8 @@ interface ClientDetails {
   id: string;
   email: string;
   telegramUsername: string | null;
+  hasTelegram?: boolean;
+  streakDays?: number;
   name: string;
   profile: {
     name: string;
@@ -86,6 +95,13 @@ interface ClientDetails {
     calories: number;
     mealsCount: number;
   }>;
+}
+
+interface TrainerNoteItem {
+  id: string;
+  date: string;
+  message: string;
+  createdAt: string;
 }
 
 interface ClientMealsResponse {
@@ -112,6 +128,7 @@ interface ClientMealsResponse {
     healthAdvice: string | null;
     loggedAt: string;
   }>;
+  notes?: TrainerNoteItem[];
 }
 
 const MEAL_EMOJI: Record<string, string> = {
@@ -151,6 +168,7 @@ export default function TrainerPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'NONE' | 'ON_TRACK' | 'OVER'>('ALL');
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isRemindingAll, setIsRemindingAll] = useState(false);
 
   // Selected client detail state
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -160,6 +178,13 @@ export default function TrainerPage() {
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isLoadingMeals, setIsLoadingMeals] = useState(false);
   const [zoomImage, setZoomImage] = useState<string | null>(null);
+
+  // Trainer feedback note & manual goal state
+  const [noteInput, setNoteInput] = useState('');
+  const [isSendingNote, setIsSendingNote] = useState(false);
+  const [isEditingGoal, setIsEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState('');
+  const [isSavingGoal, setIsSavingGoal] = useState(false);
 
   const loadTrainerData = useCallback(async () => {
     setIsLoading(true);
@@ -200,6 +225,7 @@ export default function TrainerPage() {
       ]);
       setClientDetails(detailRes.data);
       setClientMeals(mealsRes.data);
+      setGoalInput(String(detailRes.data.profile?.dailyCalorieGoal ?? 2000));
     } catch {
       toast.error('Ошибка загрузки данных участника');
     } finally {
@@ -212,6 +238,8 @@ export default function TrainerPage() {
     const today = getTodayStr();
     setSelectedClientId(clientId);
     setSelectedDate(today);
+    setIsEditingGoal(false);
+    setNoteInput('');
     loadClientDetail(clientId, today);
   };
 
@@ -255,6 +283,101 @@ export default function TrainerPage() {
       toast.error('Ошибка обновления кода');
     } finally {
       setIsRegenerating(false);
+    }
+  };
+
+  const handleRemindAllMissing = async () => {
+    setIsRemindingAll(true);
+    try {
+      const { data } = await api.post<{ totalMissing: number; sentCount: number }>(
+        '/trainer/remind-missing',
+      );
+      toast.success(`Напоминания отправлены: ${data.sentCount} из ${data.totalMissing}`);
+    } catch {
+      toast.error('Не удалось отправить напоминания');
+    } finally {
+      setIsRemindingAll(false);
+    }
+  };
+
+  const handleRemindSingle = async (
+    e: React.MouseEvent,
+    clientId: string,
+    name: string,
+  ) => {
+    e.stopPropagation();
+    try {
+      const { data } = await api.post<{ sent: boolean }>(
+        `/trainer/clients/${clientId}/remind`,
+      );
+      if (data.sent) {
+        toast.success(`Напоминание отправлено для ${name}`);
+      } else {
+        toast.error('Не удалось отправить в Telegram');
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'У участницы не привязан Telegram');
+    }
+  };
+
+  const handleSendNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClientId || !noteInput.trim()) return;
+    setIsSendingNote(true);
+    try {
+      const { data } = await api.post<{
+        note: TrainerNoteItem;
+        notifiedTelegram: boolean;
+      }>(`/trainer/clients/${selectedClientId}/notes`, {
+        date: selectedDate,
+        message: noteInput.trim(),
+      });
+      setClientMeals((prev) =>
+        prev ? { ...prev, notes: [data.note, ...(prev.notes || [])] } : prev,
+      );
+      setNoteInput('');
+      toast.success(
+        data.notifiedTelegram
+          ? 'Комментарий сохранён и отправлен в Telegram!'
+          : 'Комментарий сохранён!',
+      );
+    } catch {
+      toast.error('Не удалось отправить комментарий');
+    } finally {
+      setIsSendingNote(false);
+    }
+  };
+
+  const handleSaveGoal = async () => {
+    if (!selectedClientId) return;
+    const val = Number(goalInput);
+    if (!val || val < 1000 || val > 6000) {
+      toast.error('Укажите норму от 1000 до 6000 ккал');
+      return;
+    }
+    setIsSavingGoal(true);
+    try {
+      const { data } = await api.patch<{ dailyCalorieGoal: number }>(
+        `/trainer/clients/${selectedClientId}/goal`,
+        { dailyCalorieGoal: val },
+      );
+      setClientDetails((prev) =>
+        prev && prev.profile
+          ? {
+              ...prev,
+              profile: { ...prev.profile, dailyCalorieGoal: data.dailyCalorieGoal },
+            }
+          : prev,
+      );
+      setClientMeals((prev) =>
+        prev ? { ...prev, dailyCalorieGoal: data.dailyCalorieGoal } : prev,
+      );
+      setIsEditingGoal(false);
+      toast.success(`Норма обновлена: ${data.dailyCalorieGoal} ккал`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Ошибка сохранения нормы');
+    } finally {
+      setIsSavingGoal(false);
     }
   };
 
@@ -312,17 +435,30 @@ export default function TrainerPage() {
             Все участники
           </button>
 
-          {clientDetails?.telegramUsername && (
-            <a
-              href={`https://t.me/${clientDetails.telegramUsername}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 text-xs font-bold hover:bg-sky-500/20 transition-all"
-            >
-              <MessageCircle size={14} />
-              @{clientDetails.telegramUsername}
-            </a>
-          )}
+          <div className="flex items-center gap-2">
+            {clientDetails?.hasTelegram && (
+              <button
+                onClick={(e) =>
+                  handleRemindSingle(e, clientDetails.id, clientDetails.name)
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-xs font-bold hover:bg-amber-500/20 transition-all cursor-pointer"
+              >
+                <Bell size={13} />
+                Напомнить
+              </button>
+            )}
+            {clientDetails?.telegramUsername && (
+              <a
+                href={`https://t.me/${clientDetails.telegramUsername}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 text-xs font-bold hover:bg-sky-500/20 transition-all"
+              >
+                <MessageCircle size={14} />
+                @{clientDetails.telegramUsername}
+              </a>
+            )}
+          </div>
         </div>
 
         {isLoadingDetail && !clientDetails ? (
@@ -333,9 +469,16 @@ export default function TrainerPage() {
             <div className="glass p-6 rounded-3xl dark:bg-slate-900/60 dark:border-slate-800 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-                    {clientDetails.name}
-                  </h1>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                      {clientDetails.name}
+                    </h1>
+                    {(clientDetails.streakDays ?? 0) > 0 && (
+                      <span className="px-2.5 py-1 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 text-xs font-extrabold">
+                        🔥 {clientDetails.streakDays} дн. подряд
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {clientDetails.email} ·{' '}
                     {clientDetails.profile?.goal
@@ -344,7 +487,7 @@ export default function TrainerPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold flex items-center gap-1.5">
                     <Ruler size={14} className="text-indigo-500" />
                     <span>{clientDetails.profile?.heightCm ?? '—'} см</span>
@@ -353,19 +496,55 @@ export default function TrainerPage() {
                     <Scale size={14} className="text-emerald-500" />
                     <span>{clientDetails.profile?.weightKg ?? '—'} кг</span>
                   </div>
-                  <div className="px-3.5 py-2 rounded-2xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 border border-amber-500/20">
-                    <Flame size={14} />
-                    <span>Норма: {clientDetails.profile?.dailyCalorieGoal ?? 2000} ккал</span>
-                  </div>
+
+                  {isEditingGoal ? (
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+                      <input
+                        type="number"
+                        min={1000}
+                        max={6000}
+                        value={goalInput}
+                        onChange={(e) => setGoalInput(e.target.value)}
+                        className="w-20 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white border border-amber-300 dark:border-amber-700"
+                      />
+                      <button
+                        onClick={handleSaveGoal}
+                        disabled={isSavingGoal}
+                        className="p-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-50"
+                        title="Сохранить норму"
+                      >
+                        <Check size={13} />
+                      </button>
+                      <button
+                        onClick={() => setIsEditingGoal(false)}
+                        className="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setIsEditingGoal(true)}
+                      className="px-3.5 py-2 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 border border-amber-500/20 cursor-pointer transition-all"
+                      title="Изменить дневную норму калорий"
+                    >
+                      <Flame size={14} />
+                      <span>Норма: {clientDetails.profile?.dailyCalorieGoal ?? 2000} ккал</span>
+                      <Edit3 size={12} className="opacity-70" />
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Weight History Strip */}
-              <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+              {/* Weight History Chart + Strip */}
+              <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800 space-y-3">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Scale size={14} className="text-emerald-500" />
-                  История веса ({clientDetails.weightHistory.length})
+                  Динамика и история веса ({clientDetails.weightHistory.length})
                 </h2>
+
+                <WeightChart data={clientDetails.weightHistory} />
+
                 {clientDetails.weightHistory.length === 0 ? (
                   <p className="text-xs text-slate-400">История замеров веса пока пуста</p>
                 ) : (
@@ -540,6 +719,50 @@ export default function TrainerPage() {
                       ))}
                     </div>
                   )}
+
+                  {/* Trainer Feedback / Notes Section */}
+                  <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800 space-y-3">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-500 flex items-center gap-1.5">
+                      💬 Комментарий тренера за {selectedDate}
+                    </h3>
+
+                    <form onSubmit={handleSendNote} className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={noteInput}
+                        onChange={(e) => setNoteInput(e.target.value)}
+                        placeholder="Напишите похвалу или совет — участнице придёт пуш в Telegram..."
+                        className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSendingNote || !noteInput.trim()}
+                        className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                      >
+                        <Send size={13} />
+                        {isSendingNote ? 'Отправка...' : 'Отправить'}
+                      </button>
+                    </form>
+
+                    {clientMeals.notes && clientMeals.notes.length > 0 && (
+                      <div className="space-y-2">
+                        {clientMeals.notes.map((n) => (
+                          <div
+                            key={n.id}
+                            className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-slate-800 dark:text-slate-200 flex items-start justify-between gap-3"
+                          >
+                            <p className="font-medium">{n.message}</p>
+                            <span className="text-[10px] text-slate-400 shrink-0">
+                              {new Date(n.createdAt).toLocaleTimeString('ru-RU', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -606,13 +829,27 @@ export default function TrainerPage() {
           </div>
         </div>
 
-        <button
-          onClick={loadTrainerData}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw size={14} />
-          Обновить
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {notEatenCount > 0 && (
+            <button
+              onClick={handleRemindAllMissing}
+              disabled={isRemindingAll}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            >
+              <Bell size={14} />
+              {isRemindingAll
+                ? 'Отправка...'
+                : `Напомнить не евшим (${notEatenCount})`}
+            </button>
+          )}
+          <button
+            onClick={loadTrainerData}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+          >
+            <RefreshCw size={14} />
+            Обновить
+          </button>
+        </div>
       </div>
 
       {/* Invite Code & Quick Stats */}
@@ -739,34 +976,54 @@ export default function TrainerPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-indigo-500 transition-colors">
-                      {client.name}
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-indigo-500 transition-colors">
+                        {client.name}
+                      </h3>
+                      {(client.streakDays ?? 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[10px] font-extrabold">
+                          🔥 {client.streakDays} дн.
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-400">
                       {client.telegramUsername ? `@${client.telegramUsername}` : client.email}
                     </p>
                   </div>
 
-                  {client.today.status === 'NONE' && (
-                    <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                      🔴 Не ела сегодня
-                    </span>
-                  )}
-                  {client.today.status === 'LOW' && (
-                    <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                      🟡 Мало записей
-                    </span>
-                  )}
-                  {client.today.status === 'ON_TRACK' && (
-                    <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                      <CheckCircle2 size={11} /> В норме
-                    </span>
-                  )}
-                  {client.today.status === 'OVER' && (
-                    <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-                      🟠 Перебор
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {client.today.status === 'NONE' && client.hasTelegram && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleRemindSingle(e, client.id, client.name)}
+                        className="p-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/20 cursor-pointer"
+                        title="Напомнить в Telegram"
+                      >
+                        <Bell size={13} />
+                      </button>
+                    )}
+
+                    {client.today.status === 'NONE' && (
+                      <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                        🔴 Не ела сегодня
+                      </span>
+                    )}
+                    {client.today.status === 'LOW' && (
+                      <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        🟡 Мало записей
+                      </span>
+                    )}
+                    {client.today.status === 'ON_TRACK' && (
+                      <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                        <CheckCircle2 size={11} /> В норме
+                      </span>
+                    )}
+                    {client.today.status === 'OVER' && (
+                      <span className="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
+                        🟠 Перебор
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Weight & Height */}

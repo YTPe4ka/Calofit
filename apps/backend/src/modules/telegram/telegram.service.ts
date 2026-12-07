@@ -425,7 +425,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
                             : lang === 'en'
                               ? '🚀 Open CaloFit App'
                               : '🚀 Открыть CaloFit App',
-                        web_app: { url: this.getWebAppUrl(chatId) },
+                        web_app: { url: this.getWebAppUrl(Number(chatId) || undefined) },
                       },
                     ],
                   ],
@@ -1207,6 +1207,41 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         this.broadcastNotification('summary');
       }
     }, 20000);
+  }
+
+  async sendDirectNotification(
+    chatId: string | number,
+    text: string,
+  ): Promise<boolean> {
+    if (!this.botToken || !chatId) return false;
+    try {
+      const res = await fetch(
+        `https://api.telegram.org/bot${this.botToken}/sendMessage`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text,
+            parse_mode: 'HTML',
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  {
+                    text: '🚀 Открыть CaloFit',
+                    web_app: { url: this.getWebAppUrl(Number(chatId) || undefined) },
+                  },
+                ],
+              ],
+            },
+          }),
+        },
+      );
+      return res.ok;
+    } catch (err) {
+      this.logger.warn(`Failed to send direct TG message to ${chatId}: ${err}`);
+      return false;
+    }
   }
 }
 

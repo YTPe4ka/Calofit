@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { TrainerService } from './trainer.service';
@@ -36,6 +44,12 @@ export class TrainerController {
     return this.trainerService.leaveTrainer(userId);
   }
 
+  @Get('my-summary')
+  @ApiOperation({ summary: 'Серия дней (streak) и заметки тренера для участницы' })
+  getMyClientSummary(@CurrentUser('id') userId: string) {
+    return this.trainerService.getMyClientSummary(userId);
+  }
+
   @Get('clients')
   @ApiOperation({ summary: 'Список участников тренера со сводкой за сегодня' })
   getClients(
@@ -45,8 +59,14 @@ export class TrainerController {
     return this.trainerService.getClients(userId, query);
   }
 
+  @Post('remind-missing')
+  @ApiOperation({ summary: 'Напомнить в Telegram всем, кто не ел сегодня' })
+  remindMissingClients(@CurrentUser('id') userId: string) {
+    return this.trainerService.remindMissingClients(userId);
+  }
+
   @Get('clients/:clientId')
-  @ApiOperation({ summary: 'Детали участника и история веса' })
+  @ApiOperation({ summary: 'Детали участника, streak и история веса' })
   getClientDetails(
     @CurrentUser('id') userId: string,
     @Param('clientId') clientId: string,
@@ -55,12 +75,45 @@ export class TrainerController {
   }
 
   @Get('clients/:clientId/meals')
-  @ApiOperation({ summary: 'Рацион участника за выбранную дату' })
+  @ApiOperation({ summary: 'Рацион участника и заметки за выбранную дату' })
   getClientMeals(
     @CurrentUser('id') userId: string,
     @Param('clientId') clientId: string,
     @Query('date') date?: string,
   ) {
     return this.trainerService.getClientMeals(userId, clientId, date);
+  }
+
+  @Post('clients/:clientId/notes')
+  @ApiOperation({ summary: 'Оставить комментарий тренера с пушем в Telegram' })
+  addClientNote(
+    @CurrentUser('id') userId: string,
+    @Param('clientId') clientId: string,
+    @Body() body: { date?: string; mealLogId?: string; message: string },
+  ) {
+    return this.trainerService.addClientNote(userId, clientId, body);
+  }
+
+  @Patch('clients/:clientId/goal')
+  @ApiOperation({ summary: 'Вручную обновить норму калорий участницы' })
+  updateClientCalorieGoal(
+    @CurrentUser('id') userId: string,
+    @Param('clientId') clientId: string,
+    @Body() body: { dailyCalorieGoal: number },
+  ) {
+    return this.trainerService.updateClientCalorieGoal(
+      userId,
+      clientId,
+      body?.dailyCalorieGoal,
+    );
+  }
+
+  @Post('clients/:clientId/remind')
+  @ApiOperation({ summary: 'Отправить напоминание в Telegram одной участнице' })
+  remindClient(
+    @CurrentUser('id') userId: string,
+    @Param('clientId') clientId: string,
+  ) {
+    return this.trainerService.remindClient(userId, clientId);
   }
 }

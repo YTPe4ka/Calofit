@@ -2,14 +2,22 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { format, subDays } from 'date-fns';
 import { PrismaService } from '../../prisma/prisma.service';
+import { TelegramService } from '../telegram/telegram.service';
 
 @Injectable()
 export class TrainerService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(TrainerService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private telegramService: TelegramService,
+  ) {}
 
   private generateCode(): string {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -18,6 +26,32 @@ export class TrainerService {
       code += chars[Math.floor(Math.random() * chars.length)];
     }
     return `FIT-${code}`;
+  }
+
+  private computeStreakDays(loggedDates: Date[]): number {
+    if (loggedDates.length === 0) return 0;
+    const dateSet = new Set(loggedDates.map((d) => format(d, 'yyyy-MM-dd')));
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const yesterdayStr = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+
+    let cursor = dateSet.has(todayStr)
+      ? new Date()
+      : dateSet.has(yesterdayStr)
+        ? subDays(new Date(), 1)
+        : null;
+
+    if (!cursor) return 0;
+
+    let streak = 0;
+    for (let i = 0; i < 365; i++) {
+      const key = format(subDays(cursor, i), 'yyyy-MM-dd');
+      if (dateSet.has(key)) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
   }
 
   private async ensureTrainerAccess(userId: string) {
@@ -29,6 +63,7 @@ export class TrainerService {
         role: true,
         inviteCode: true,
         telegramUsername: true,
+        telegramChatId: true,
         profile: { select: { name: true } },
       },
     });
@@ -137,6 +172,48 @@ export class TrainerService {
     return { success: true };
   }
 
+  async getMyClientSummary(userId: string) {
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const thirtyDaysAgo = subDays(new Date(), 30);
+
+    const [recentMealDates, notes] = await Promise.all([
+      this.prisma.mealLog.findMany({
+        where: { userId, loggedAt: { gte: thirtyDaysAgo } },
+        select: { loggedAt: true },
+        orderBy: { loggedAt: 'desc' },
+      }),
+      this.prisma.trainerNote.findMany({
+        where: { clientId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        include: {
+          trainer: {
+            select: {
+              email: true,
+              telegramUsername: true,
+              profile: { select: { name: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      date: todayStr,
+      streakDays: this.computeStreakDays(recentMealDates.map((m) => m.loggedAt)),
+      notes: notes.map((n) => ({
+        id: n.id,
+        date: n.date,
+        message: n.message,
+        createdAt: n.createdAt,
+        trainerName:
+          n.trainer.profile?.name ||
+          n.trainer.telegramUsername ||
+          n.trainer.email,
+      })),
+    };
+  }
+
   async getClients(trainerUserId: string, query?: string) {
     const trainer = await this.ensureTrainerAccess(trainerUserId);
 
@@ -156,6 +233,7 @@ export class TrainerService {
     const dateStr = format(new Date(), 'yyyy-MM-dd');
     const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
     const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+    const thirtyDaysAgo = subDays(new Date(), 30);
 
     const clients = await this.prisma.user.findMany({
       where,
@@ -164,6 +242,7 @@ export class TrainerService {
         id: true,
         email: true,
         telegramUsername: true,
+        telegramChatId: true,
         createdAt: true,
         profile: {
           select: {
@@ -180,7 +259,7 @@ export class TrainerService {
           select: { weightKg: true, recordedAt: true },
         },
         mealLogs: {
-          where: { loggedAt: { gte: startOfDay, lte: endOfDay } },
+          where: { loggedAt: { gte: thirtyDaysAgo } },
           orderBy: { loggedAt: 'desc' },
           select: {
             calories: true,
@@ -194,7 +273,11 @@ export class TrainerService {
     });
 
     return clients.map((client) => {
-      const todayTotals = client.mealLogs.reduce(
+      const todayMeals = client.mealLogs.filter(
+        (m) => m.loggedAt >= startOfDay && m.loggedAt <= endOfDay,
+      );
+
+      const todayTotals = todayMeals.reduce(
         (acc, m) => ({
           calories: acc.calories + Number(m.calories),
           protein: acc.protein + Number(m.protein),
@@ -205,8 +288,8 @@ export class TrainerService {
       );
 
       const dailyGoal = client.profile?.dailyCalorieGoal ?? 2000;
-      const mealsCount = client.mealLogs.length;
-      const lastMealAt = client.mealLogs[0]?.loggedAt ?? null;
+      const mealsCount = todayMeals.length;
+      const lastMealAt = todayMeals[0]?.loggedAt ?? null;
 
       let status: 'NONE' | 'LOW' | 'ON_TRACK' | 'OVER' = 'NONE';
       if (mealsCount === 0) {
@@ -235,10 +318,15 @@ export class TrainerService {
           ? Math.round((currentWeightKg - startWeightKg) * 10) / 10
           : 0;
 
+      const streakDays = this.computeStreakDays(
+        client.mealLogs.map((m) => m.loggedAt),
+      );
+
       return {
         id: client.id,
         email: client.email,
         telegramUsername: client.telegramUsername,
+        hasTelegram: !!client.telegramChatId,
         name:
           client.profile?.name ||
           client.telegramUsername ||
@@ -248,6 +336,7 @@ export class TrainerService {
         currentWeightKg,
         startWeightKg,
         weightDelta,
+        streakDays,
         goal: client.profile?.goal ?? null,
         dailyCalorieGoal: dailyGoal,
         today: {
@@ -274,6 +363,7 @@ export class TrainerService {
         trainerId: true,
         email: true,
         telegramUsername: true,
+        telegramChatId: true,
         createdAt: true,
         profile: true,
       },
@@ -293,12 +383,16 @@ export class TrainerService {
       });
     }
 
-    return client;
+    return { client, trainer };
   }
 
   async getClientDetails(trainerUserId: string, clientId: string) {
-    const client = await this.verifyClientOwnership(trainerUserId, clientId);
+    const { client } = await this.verifyClientOwnership(
+      trainerUserId,
+      clientId,
+    );
 
+    const thirtyDaysAgo = subDays(new Date(), 30);
     const sevenDaysAgo = subDays(new Date(), 6);
     const startOfPeriod = new Date(
       `${format(sevenDaysAgo, 'yyyy-MM-dd')}T00:00:00.000Z`,
@@ -313,7 +407,7 @@ export class TrainerService {
       this.prisma.mealLog.findMany({
         where: {
           userId: client.id,
-          loggedAt: { gte: startOfPeriod },
+          loggedAt: { gte: thirtyDaysAgo },
         },
         select: {
           calories: true,
@@ -322,18 +416,19 @@ export class TrainerService {
       }),
     ]);
 
-    // Aggregate 7-day calorie history
     const dailyMap = new Map<string, { calories: number; mealsCount: number }>();
     for (let i = 0; i < 7; i++) {
       const d = format(subDays(new Date(), i), 'yyyy-MM-dd');
       dailyMap.set(d, { calories: 0, mealsCount: 0 });
     }
     for (const m of recentMeals) {
-      const d = format(m.loggedAt, 'yyyy-MM-dd');
-      const existing = dailyMap.get(d);
-      if (existing) {
-        existing.calories += Number(m.calories);
-        existing.mealsCount += 1;
+      if (m.loggedAt >= startOfPeriod) {
+        const d = format(m.loggedAt, 'yyyy-MM-dd');
+        const existing = dailyMap.get(d);
+        if (existing) {
+          existing.calories += Number(m.calories);
+          existing.mealsCount += 1;
+        }
       }
     }
 
@@ -343,10 +438,16 @@ export class TrainerService {
       mealsCount: val.mealsCount,
     }));
 
+    const streakDays = this.computeStreakDays(
+      recentMeals.map((m) => m.loggedAt),
+    );
+
     return {
       id: client.id,
       email: client.email,
       telegramUsername: client.telegramUsername,
+      hasTelegram: !!client.telegramChatId,
+      streakDays,
       name:
         client.profile?.name ||
         client.telegramUsername ||
@@ -372,20 +473,32 @@ export class TrainerService {
     clientId: string,
     date?: string,
   ) {
-    const client = await this.verifyClientOwnership(trainerUserId, clientId);
+    const { client } = await this.verifyClientOwnership(
+      trainerUserId,
+      clientId,
+    );
 
     const targetDate = date ? new Date(date) : new Date();
     const dateStr = format(targetDate, 'yyyy-MM-dd');
     const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
     const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
 
-    const logs = await this.prisma.mealLog.findMany({
-      where: {
-        userId: client.id,
-        loggedAt: { gte: startOfDay, lte: endOfDay },
-      },
-      orderBy: { loggedAt: 'asc' },
-    });
+    const [logs, notes] = await Promise.all([
+      this.prisma.mealLog.findMany({
+        where: {
+          userId: client.id,
+          loggedAt: { gte: startOfDay, lte: endOfDay },
+        },
+        orderBy: { loggedAt: 'asc' },
+      }),
+      this.prisma.trainerNote.findMany({
+        where: {
+          clientId: client.id,
+          date: dateStr,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
 
     const summary = logs.reduce(
       (acc, log) => ({
@@ -421,6 +534,224 @@ export class TrainerService {
         fat: Number(l.fat),
         carbs: Number(l.carbs),
       })),
+      notes,
     };
+  }
+
+  async addClientNote(
+    trainerUserId: string,
+    clientId: string,
+    body: { date?: string; mealLogId?: string; message: string },
+  ) {
+    const message = (body?.message || '').trim();
+    if (!message) {
+      throw new BadRequestException({
+        error: 'EMPTY_MESSAGE',
+        message: 'Введите текст комментария',
+      });
+    }
+
+    const { client, trainer } = await this.verifyClientOwnership(
+      trainerUserId,
+      clientId,
+    );
+    const dateStr = body?.date || format(new Date(), 'yyyy-MM-dd');
+
+    const note = await this.prisma.trainerNote.create({
+      data: {
+        trainerId: trainer.id,
+        clientId: client.id,
+        date: dateStr,
+        mealLogId: body?.mealLogId || null,
+        message,
+      },
+    });
+
+    let notifiedTelegram = false;
+    if (client.telegramChatId) {
+      const trainerName =
+        trainer.profile?.name || trainer.telegramUsername || 'Ваш тренер';
+      const tgText =
+        `💬 <b>Комментарий от тренера (${trainerName})</b> за <b>${dateStr}</b>:\n\n` +
+        `«${message}»`;
+      notifiedTelegram = await this.telegramService.sendDirectNotification(
+        client.telegramChatId,
+        tgText,
+      );
+    }
+
+    return { note, notifiedTelegram };
+  }
+
+  async updateClientCalorieGoal(
+    trainerUserId: string,
+    clientId: string,
+    dailyCalorieGoal: number,
+  ) {
+    const goalNum = Math.round(Number(dailyCalorieGoal));
+    if (!goalNum || goalNum < 1000 || goalNum > 6000) {
+      throw new BadRequestException({
+        error: 'INVALID_GOAL',
+        message: 'Норма калорий должна быть от 1000 до 6000 ккал',
+      });
+    }
+
+    const { client } = await this.verifyClientOwnership(
+      trainerUserId,
+      clientId,
+    );
+
+    if (!client.profile) {
+      throw new NotFoundException({
+        error: 'PROFILE_NOT_FOUND',
+        message: 'Участница ещё не заполнила профиль',
+      });
+    }
+
+    const updated = await this.prisma.profile.update({
+      where: { userId: client.id },
+      data: { dailyCalorieGoal: goalNum },
+    });
+
+    if (client.telegramChatId) {
+      await this.telegramService.sendDirectNotification(
+        client.telegramChatId,
+        `🎯 <b>Тренер обновил вашу дневную норму калорий:</b> ${goalNum} ккал/день.`,
+      );
+    }
+
+    return { dailyCalorieGoal: updated.dailyCalorieGoal };
+  }
+
+  async remindClient(trainerUserId: string, clientId: string) {
+    const { client, trainer } = await this.verifyClientOwnership(
+      trainerUserId,
+      clientId,
+    );
+
+    if (!client.telegramChatId) {
+      throw new BadRequestException({
+        error: 'NO_TELEGRAM',
+        message: 'У этой участницы не привязан Telegram-бот',
+      });
+    }
+
+    const trainerName =
+      trainer.profile?.name || trainer.telegramUsername || 'Тренер';
+    const sent = await this.telegramService.sendDirectNotification(
+      client.telegramChatId,
+      `👋 Привет! <b>${trainerName}</b> ждёт твой отчёт по питанию за сегодня.\nСфотографируй тарелку или запиши приём пищи в CaloFit 💚`,
+    );
+
+    return { sent };
+  }
+
+  async remindMissingClients(trainerUserId: string) {
+    const trainer = await this.ensureTrainerAccess(trainerUserId);
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+    const clients = await this.prisma.user.findMany({
+      where: { trainerId: trainer.id },
+      select: {
+        id: true,
+        telegramChatId: true,
+        mealLogs: {
+          where: { loggedAt: { gte: startOfDay, lte: endOfDay } },
+          select: { id: true },
+        },
+      },
+    });
+
+    const missing = clients.filter((c) => c.mealLogs.length === 0);
+    const trainerName =
+      trainer.profile?.name || trainer.telegramUsername || 'Тренер';
+
+    let sentCount = 0;
+    for (const c of missing) {
+      if (c.telegramChatId) {
+        const ok = await this.telegramService.sendDirectNotification(
+          c.telegramChatId,
+          `👋 Привет! <b>${trainerName}</b> напоминает: не забудь записать сегодняшний рацион в CaloFit 💚`,
+        );
+        if (ok) sentCount++;
+      }
+    }
+
+    return {
+      totalMissing: missing.length,
+      sentCount,
+    };
+  }
+
+  // ─── Daily 21:00 (GMT+5) Summary to Trainers ────────────
+  @Cron('0 16 * * *')
+  async sendDailyTrainerSummaries() {
+    try {
+      const trainers = await this.prisma.user.findMany({
+        where: {
+          role: { in: ['TRAINER', 'ADMIN'] },
+          telegramChatId: { not: null },
+        },
+        select: {
+          id: true,
+          telegramChatId: true,
+          profile: { select: { name: true } },
+        },
+      });
+
+      const dateStr = format(new Date(), 'yyyy-MM-dd');
+      const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+      const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+      for (const trainer of trainers) {
+        if (!trainer.telegramChatId) continue;
+
+        const clients = await this.prisma.user.findMany({
+          where: { trainerId: trainer.id },
+          select: {
+            email: true,
+            telegramUsername: true,
+            profile: { select: { name: true } },
+            mealLogs: {
+              where: { loggedAt: { gte: startOfDay, lte: endOfDay } },
+              select: { id: true },
+            },
+          },
+        });
+
+        if (clients.length === 0) continue;
+
+        const reported = clients.filter((c) => c.mealLogs.length > 0);
+        const missed = clients.filter((c) => c.mealLogs.length === 0);
+
+        const missedNames = missed
+          .slice(0, 10)
+          .map(
+            (c) =>
+              c.profile?.name ||
+              (c.telegramUsername ? `@${c.telegramUsername}` : c.email.split('@')[0]),
+          )
+          .join(', ');
+
+        let text =
+          `📊 <b>Итоги дня от CaloFit</b> (${dateStr}):\n\n` +
+          `✅ Отчитались: <b>${reported.length} из ${clients.length}</b> участниц.\n`;
+
+        if (missed.length > 0) {
+          text += `🔴 Пропустили сегодня: ${missedNames}${missed.length > 10 ? ` и ещё ${missed.length - 10}` : ''}`;
+        } else {
+          text += `🎉 Все участницы сегодня записали питание!`;
+        }
+
+        await this.telegramService.sendDirectNotification(
+          trainer.telegramChatId,
+          text,
+        );
+      }
+    } catch (err) {
+      this.logger.error('Failed to send daily trainer summaries', err);
+    }
   }
 }

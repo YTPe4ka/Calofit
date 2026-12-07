@@ -71,6 +71,8 @@ model User {
   mealAnalyses  MealAnalysis[]
   mealLogs      MealLog[]
   weightLogs    WeightLog[]
+  notesWritten  TrainerNote[]  @relation("TrainerNotesWritten")
+  notesReceived TrainerNote[]  @relation("TrainerNotesReceived")
 
   @@index([verificationToken])
   @@index([telegramId])
@@ -197,5 +199,21 @@ model WeightLog {
 
   @@index([userId, recordedAt(sort: Desc)])
   @@map("weight_logs")
+}
+
+model TrainerNote {
+  id        String   @id @default(cuid())
+  trainerId String   @map("trainer_id")
+  clientId  String   @map("client_id")
+  date      String   @db.VarChar(10)
+  mealLogId String?  @map("meal_log_id")
+  message   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  trainer User @relation("TrainerNotesWritten", fields: [trainerId], references: [id], onDelete: Cascade)
+  client  User @relation("TrainerNotesReceived", fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, date])
+  @@map("trainer_notes")
 }
 

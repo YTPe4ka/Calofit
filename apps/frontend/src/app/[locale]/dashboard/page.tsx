@@ -11,6 +11,7 @@ import { useTheme } from '@/providers/theme-provider';
 import { toast } from 'sonner';
 
 import { TrialBanner } from '@/components/TrialBanner';
+import { WeightChart } from '@/components/WeightChart';
 
 interface ProfileInfo {
   name: string | null;
@@ -72,6 +73,8 @@ export default function DashboardPage({ params }: { params: { locale: string } }
   const [trainerCodeInput, setTrainerCodeInput] = useState('');
   const [isJoiningTrainer, setIsJoiningTrainer] = useState(false);
   const [weightHistory, setWeightHistory] = useState<Array<{ id: string; weightKg: number; recordedAt: string }>>([]);
+  const [streakDays, setStreakDays] = useState<number>(0);
+  const [trainerNotes, setTrainerNotes] = useState<Array<{ id: string; date: string; message: string; trainerName: string; createdAt: string }>>([]);
 
   useEffect(() => {
     Promise.resolve(params).then((resolved) => {
@@ -101,6 +104,20 @@ export default function DashboardPage({ params }: { params: { locale: string } }
       }
     }
   }, [authLoading, user, locale]);
+
+  // Auto-refresh session on mount so role changes (e.g. TRAINER) appear without re-login
+  useEffect(() => {
+    if (!authLoading && typeof window !== 'undefined' && localStorage.getItem('accessToken')) {
+      refreshSession();
+      api
+        .get('/trainer/my-summary')
+        .then((res) => {
+          setStreakDays(res.data?.streakDays || 0);
+          setTrainerNotes(res.data?.notes || []);
+        })
+        .catch(() => {});
+    }
+  }, [authLoading, refreshSession]);
 
   // Handle ?invite=CODE auto-join for trainer
   useEffect(() => {
@@ -531,7 +548,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
           <div className="glass rounded-3xl p-6 shadow-xl relative overflow-hidden bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent dark:from-emerald-950/20 dark:via-emerald-950/5 dark:to-transparent border border-emerald-500/10 hover-lift">
             <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
                   <span>
                     {locale === 'ru'
                       ? `Привет, ${profile.name ?? 'Пользователь'} 👋`
@@ -539,6 +556,11 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                         ? `Hello, ${profile.name ?? 'User'} 👋`
                         : `Salom, ${profile.name ?? 'Foydalanuvchi'} 👋`}
                   </span>
+                  {streakDays > 0 && (
+                    <span className="px-2.5 py-1 rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/20 text-xs font-extrabold">
+                      🔥 {streakDays} {locale === 'ru' ? 'дн. подряд' : locale === 'en' ? 'day streak' : 'kun ketma-ket'}
+                    </span>
+                  )}
                   <button
                     onClick={() => setIsProfileModalOpen(true)}
                     className="p-1.5 rounded-xl bg-white/80 dark:bg-slate-800/80 hover:bg-emerald-50 text-emerald-600 transition-all text-xs font-bold border border-emerald-500/20"
@@ -564,6 +586,31 @@ export default function DashboardPage({ params }: { params: { locale: string } }
               </button>
             </div>
           </div>
+
+          {/* Trainer Notes Banner */}
+          {trainerNotes.length > 0 && (
+            <div className="glass rounded-3xl p-5 border border-indigo-500/20 bg-indigo-500/5 dark:bg-indigo-950/20 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                  💬 {locale === 'ru' ? 'Комментарии тренера' : locale === 'en' ? 'Trainer Feedback' : 'Trener izohi'}
+                </h2>
+                <span className="text-[10px] font-bold text-slate-400">
+                  {trainerNotes[0].trainerName}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {trainerNotes.slice(0, 2).map((note) => (
+                  <div
+                    key={note.id}
+                    className="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-indigo-200/50 dark:border-indigo-900/40 text-xs text-slate-800 dark:text-slate-200 flex items-start justify-between gap-2"
+                  >
+                    <p className="font-semibold">{note.message}</p>
+                    <span className="text-[10px] text-slate-400 shrink-0">{note.date}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Prominent Latest Analyzed Meal Card */}
           <div onClick={() => latestMealDisplay && setSelectedMealLog(latestMealDisplay)} className="glass rounded-3xl p-6 shadow-xl relative overflow-hidden dark:bg-slate-900/50 dark:border-slate-800 transition-all hover-lift cursor-pointer">
@@ -1014,16 +1061,19 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                       {locale === 'ru' ? 'Сохраните новый вес, чтобы отслеживать прогресс' : 'Save a new weight to track progress'}
                     </p>
                   ) : (
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {weightHistory.slice(0, 8).map((w) => (
-                        <div key={w.id} className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200/70 dark:border-slate-800 text-center">
-                          <p className="text-[9px] text-gray-400">
-                            {new Date(w.recordedAt).toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'en-US', { day: '2-digit', month: 'short' })}
-                          </p>
-                          <p className="text-xs font-black text-gray-900 dark:text-white">{w.weightKg} кг</p>
-                        </div>
-                      ))}
-                    </div>
+                    <>
+                      <WeightChart data={weightHistory} compact />
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {weightHistory.slice(0, 8).map((w) => (
+                          <div key={w.id} className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200/70 dark:border-slate-800 text-center">
+                            <p className="text-[9px] text-gray-400">
+                              {new Date(w.recordedAt).toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'en-US', { day: '2-digit', month: 'short' })}
+                            </p>
+                            <p className="text-xs font-black text-gray-900 dark:text-white">{w.weightKg} кг</p>
+                          </div>
+                        ))}
+                      </div>
+                    </>
                   )}
                 </div>
 
