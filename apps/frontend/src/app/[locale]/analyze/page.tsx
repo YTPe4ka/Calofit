@@ -430,32 +430,6 @@ export default function AnalyzePage() {
             )}
           </div>
 
-          {/* Meal Type Selector (only after analyzing successfully) */}
-          {result && (
-            <div className="glass rounded-3xl p-5 shadow-xl space-y-4 dark:bg-slate-900/50 dark:border-slate-800">
-              <p className="text-xs font-bold text-gray-450 dark:text-slate-400 uppercase tracking-wider mb-2">{t('meal_time')}</p>
-              <div className="grid grid-cols-4 gap-2">
-                {MEAL_TYPES.map((m) => (
-                  <button
-                    key={m.value}
-                    type="button"
-                    onClick={() => setSelectedMeal(m.value)}
-                    className={`py-2 rounded-xl text-center transition-all border flex flex-col items-center justify-center ${
-                      selectedMeal === m.value
-                        ? 'border-green-500 bg-green-50 dark:bg-emerald-950/30 text-green-700 dark:text-emerald-400 shadow-sm'
-                        : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-gray-300 dark:hover:border-slate-700'
-                    }`}
-                  >
-                    <span className="text-lg">{m.emoji}</span>
-                    <p className="text-[9px] font-bold text-gray-600 dark:text-slate-400 mt-1 uppercase tracking-wide">
-                      {m.value === 'BREAKFAST' ? t('breakfast') : m.value === 'LUNCH' ? t('lunch') : m.value === 'DINNER' ? t('dinner') : t('snack')}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Confirm/Save Button */}
           {result && (
             <button
