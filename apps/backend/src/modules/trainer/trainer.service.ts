@@ -149,20 +149,45 @@ export class TrainerService {
     return user;
   }
 
-  async getTrainerProfile(userId: string) {
-    const trainer = await this.ensureTrainerAccess(userId);
+  async getTrainerProfile(userId: string, targetTrainerId?: string) {
+    const actor = await this.ensureTrainerAccess(userId);
+    let target = actor;
+
+    if (targetTrainerId && actor.role === 'ADMIN' && targetTrainerId !== actor.id) {
+      const found = await this.prisma.user.findUnique({
+        where: { id: targetTrainerId },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          inviteCode: true,
+          telegramUsername: true,
+          telegramChatId: true,
+          profile: { select: { name: true } },
+        },
+      });
+      if (!found) {
+        throw new NotFoundException({
+          error: 'TRAINER_NOT_FOUND',
+          message: 'Тренер не найден',
+        });
+      }
+      target = found;
+    }
+
     const clientCount = await this.prisma.user.count({
-      where: { trainerId: trainer.id },
+      where: { trainerId: target.id },
     });
 
     return {
-      id: trainer.id,
-      email: trainer.email,
+      id: target.id,
+      email: target.email,
       name:
-        trainer.profile?.name || trainer.telegramUsername || trainer.email,
-      role: trainer.role,
-      inviteCode: trainer.inviteCode,
+        target.profile?.name || target.telegramUsername || target.email,
+      role: target.role,
+      inviteCode: target.inviteCode,
       clientCount,
+      isAdminImpersonation: target.id !== actor.id,
     };
   }
 
@@ -288,11 +313,13 @@ export class TrainerService {
     };
   }
 
-  async getClients(trainerUserId: string, query?: string) {
+  async getClients(trainerUserId: string, query?: string, targetTrainerId?: string) {
     const trainer = await this.ensureTrainerAccess(trainerUserId);
+    const effectiveTrainerId =
+      targetTrainerId && trainer.role === 'ADMIN' ? targetTrainerId : trainer.id;
 
     const where: any = {
-      trainerId: trainer.id,
+      trainerId: effectiveTrainerId,
     };
 
     if (query && query.trim()) {

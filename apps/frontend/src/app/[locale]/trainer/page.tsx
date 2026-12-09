@@ -40,6 +40,7 @@ interface TrainerProfile {
   role: 'TRAINER' | 'ADMIN';
   inviteCode: string;
   clientCount: number;
+  isAdminImpersonation?: boolean;
 }
 
 interface ClientSummary {
@@ -510,13 +511,40 @@ export default function TrainerPage() {
   const loadTrainerData = useCallback(async () => {
     setIsLoading(true);
     try {
+      const sp =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const targetTrainerId = sp?.get('trainerId') || undefined;
+
       const [meRes, clientsRes] = await Promise.all([
-        api.get<TrainerProfile>('/trainer/me'),
-        api.get<ClientSummary[]>('/trainer/clients'),
+        api.get<TrainerProfile>('/trainer/me', {
+          params: targetTrainerId ? { trainerId: targetTrainerId } : undefined,
+        }),
+        api.get<ClientSummary[]>('/trainer/clients', {
+          params: targetTrainerId ? { trainerId: targetTrainerId } : undefined,
+        }),
       ]);
       setTrainer(meRes.data);
       setClients(clientsRes.data);
       setAccessDenied(false);
+
+      const initialClientId = sp?.get('clientId');
+      if (initialClientId) {
+        const today = getTodayStr();
+        setSelectedClientId(initialClientId);
+        setSelectedDate(today);
+        api
+          .get<ClientDetails>(`/trainer/clients/${initialClientId}`)
+          .then((r) => setClientDetails(r.data))
+          .catch(() => {});
+        api
+          .get<ClientMealsResponse>(`/trainer/clients/${initialClientId}/meals`, {
+            params: { date: today },
+          })
+          .then((r) => setClientMeals(r.data))
+          .catch(() => {});
+      }
     } catch (err: any) {
       if (err?.response?.status === 403 || err?.response?.status === 401) {
         setAccessDenied(true);
@@ -1156,6 +1184,20 @@ export default function TrainerPage() {
 
   return (
     <main className="min-h-screen max-w-6xl mx-auto p-4 sm:p-6 pb-20 space-y-6">
+      {trainer?.isAdminImpersonation && (
+        <div className="glass p-3.5 rounded-2xl border border-purple-500/30 bg-purple-500/10 flex items-center justify-between gap-3 text-xs">
+          <span className="font-bold text-purple-700 dark:text-purple-300">
+            👑 Admin View: {trainer.name} ({trainer.email})
+          </span>
+          <Link
+            href="/admin"
+            className="px-3 py-1.5 rounded-xl bg-purple-600 text-white font-bold hover:bg-purple-700 transition-all"
+          >
+            ← Admin
+          </Link>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

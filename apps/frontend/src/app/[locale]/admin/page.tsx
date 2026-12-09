@@ -484,6 +484,12 @@ export default function AdminPage() {
 
                     {/* Bulk Actions for Trainer's Clients */}
                     <div className="flex items-center gap-1.5 flex-wrap">
+                      <Link
+                        href={`/trainer?trainerId=${trItem.id}`}
+                        className="px-3 py-1.5 rounded-xl font-bold text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-all active:scale-95"
+                      >
+                        👀 Открыть группу
+                      </Link>
                       <button
                         onClick={() => handleGrantTrainerClients(trItem.id, { days: 30 })}
                         disabled={isBulkBusy || trItem.clientsCount === 0}
@@ -528,9 +534,10 @@ export default function AdminPage() {
                         <p className="text-xs text-gray-400">У этого тренера пока нет учеников</p>
                       ) : (
                         trItem.clients.map((cl) => (
-                          <div
+                          <Link
                             key={cl.id}
-                            className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/50 border border-gray-200/50 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                            href={`/trainer?trainerId=${trItem.id}&clientId=${cl.id}`}
+                            className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/50 border border-gray-200/50 dark:border-slate-800 hover:border-indigo-400 flex items-center justify-between gap-2 text-xs transition-all"
                           >
                             <div className="min-w-0">
                               <p className="font-bold text-slate-900 dark:text-white truncate">{cl.name}</p>
@@ -558,7 +565,7 @@ export default function AdminPage() {
                                 Сегодня: {cl.mealsToday} приёмов
                               </p>
                             </div>
-                          </div>
+                          </Link>
                         ))
                       )}
                     </div>

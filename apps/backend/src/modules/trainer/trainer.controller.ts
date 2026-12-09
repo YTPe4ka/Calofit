@@ -19,8 +19,11 @@ export class TrainerController {
 
   @Get('me')
   @ApiOperation({ summary: 'Профиль тренера и инвайт-код' })
-  getTrainerProfile(@CurrentUser('id') userId: string) {
-    return this.trainerService.getTrainerProfile(userId);
+  getTrainerProfile(
+    @CurrentUser('id') userId: string,
+    @Query('trainerId') trainerId?: string,
+  ) {
+    return this.trainerService.getTrainerProfile(userId, trainerId);
   }
 
   @Post('invite-code/regenerate')
@@ -55,8 +58,9 @@ export class TrainerController {
   getClients(
     @CurrentUser('id') userId: string,
     @Query('query') query?: string,
+    @Query('trainerId') trainerId?: string,
   ) {
-    return this.trainerService.getClients(userId, query);
+    return this.trainerService.getClients(userId, query, trainerId);
   }
 
   @Post('remind-missing')
