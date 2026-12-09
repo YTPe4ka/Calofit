@@ -653,7 +653,19 @@ export default function ProfilePage() {
                         onChange={(e) => updateForm('heightCm', Number(e.target.value))}
                         className="flex-1 h-2 bg-gray-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-green-500"
                       />
-                      <span className="w-16 text-center font-semibold text-gray-900 dark:text-white">{form.heightCm} cm</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <input
+                          type="number"
+                          min={100}
+                          max={260}
+                          value={form.heightCm || ''}
+                          onChange={(e) => updateForm('heightCm', Number(e.target.value))}
+                          className="w-16 px-2 py-1 rounded-xl text-center font-bold text-sm border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                        />
+                        <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">
+                          {locale === 'ru' ? 'см' : locale === 'uz' ? 'sm' : 'cm'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <div>
@@ -669,7 +681,20 @@ export default function ProfilePage() {
                         onChange={(e) => updateForm('weightKg', Number(e.target.value))}
                         className="flex-1 h-2 bg-gray-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-green-500"
                       />
-                      <span className="w-16 text-center font-semibold text-gray-900 dark:text-white">{form.weightKg} kg</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <input
+                          type="number"
+                          min={30}
+                          max={300}
+                          step={0.1}
+                          value={form.weightKg || ''}
+                          onChange={(e) => updateForm('weightKg', Number(e.target.value))}
+                          className="w-16 px-2 py-1 rounded-xl text-center font-bold text-sm border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                        />
+                        <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">
+                          {locale === 'ru' ? 'кг' : 'kg'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
