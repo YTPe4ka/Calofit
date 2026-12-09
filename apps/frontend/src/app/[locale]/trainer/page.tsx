@@ -622,6 +622,13 @@ export default function TrainerPage() {
     toast.success(tr.linkCopied);
   };
 
+  const handleCopyTgInviteLink = () => {
+    if (!trainer?.inviteCode) return;
+    const url = `https://t.me/Calofit_app_bot?start=${trainer.inviteCode}`;
+    navigator.clipboard.writeText(url);
+    toast.success(`Telegram: ${url}`);
+  };
+
   const handleRegenerateCode = async () => {
     setIsRegenerating(true);
     try {
@@ -1272,13 +1279,22 @@ export default function TrainerPage() {
             </p>
           </div>
 
-          <button
-            onClick={handleCopyInviteLink}
-            className="shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
-          >
-            <Copy size={14} />
-            {tr.copyLink}
-          </button>
+          <div className="flex flex-col gap-2 shrink-0">
+            <button
+              onClick={handleCopyInviteLink}
+              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+            >
+              <Copy size={14} />
+              {tr.copyLink}
+            </button>
+            <button
+              onClick={handleCopyTgInviteLink}
+              className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+            >
+              <MessageCircle size={14} />
+              Telegram Bot Link
+            </button>
+          </div>
         </div>
 
         <div className="glass p-5 rounded-3xl dark:bg-slate-900/60 dark:border-slate-800 grid grid-cols-3 gap-2 text-center items-center">

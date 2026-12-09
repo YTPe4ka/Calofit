@@ -5,6 +5,9 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Cron } from '@nestjs/schedule';
+import { MealType } from '@prisma/client';
+import { format } from 'date-fns';
 import { AiService } from '../ai/ai.service';
 import { ChatService } from '../chat/chat.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -121,6 +124,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
 
   private activeChatIds: Set<number> = new Set();
   private mutedChatIds: Set<number> = new Set();
+  private trainerChatIds: Set<number> = new Set();
+  private pendingInviteByChatId: Map<number, string> = new Map();
+  private chatInputMode: Map<number, 'awaiting_weight' | 'awaiting_meal'> =
+    new Map();
   private userLanguages: Map<number, SupportedLang> = new Map();
   private lastPhraseIndices: Record<string, number> = {};
   private lastAnalyzedMeal: Map<
@@ -170,7 +177,9 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   // ─── Dynamic WebApp URL per User Language ────────────────────
   private getWebAppUrl(chatId?: number): string {
     const lang = chatId ? this.getUserLang(chatId) : 'ru';
-    return `${this.webAppBaseUrl}/${lang}/dashboard`;
+    const invite = chatId ? this.pendingInviteByChatId.get(chatId) : undefined;
+    const base = `${this.webAppBaseUrl}/${lang}/dashboard`;
+    return invite ? `${base}?invite=${encodeURIComponent(invite)}` : base;
   }
 
   async onModuleInit() {
@@ -238,6 +247,23 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     } catch (err: any) {
       this.logger.warn(`Could not persist subscriber ${chatId}: ${err?.message}`);
     }
+
+    try {
+      const dbUser = await this.prisma.user.findFirst({
+        where: {
+          OR: [
+            { telegramChatId: chatIdStr },
+            ...(fromUser?.id ? [{ telegramId: String(fromUser.id) }] : []),
+          ],
+        },
+        select: { role: true },
+      });
+      if (dbUser && (dbUser.role === 'TRAINER' || dbUser.role === 'ADMIN')) {
+        this.trainerChatIds.add(chatId);
+      } else {
+        this.trainerChatIds.delete(chatId);
+      }
+    } catch {}
   }
 
   // ─── Setup Bot Menu Button & Commands ───────────────────────
@@ -343,14 +369,25 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
 
     await this.persistSubscriber(chatId, message.from, this.getUserLang(chatId));
 
-    // 2. Text Commands
+    // 2. Text Commands & Button Presses
     if (message.text) {
       const text = message.text.trim();
       if (text.startsWith('/start') || text.startsWith('/menu')) {
+        const parts = text.split(/\s+/);
+        const startParam = parts[1]?.trim();
+        if (startParam) {
+          await this.handleStartInvite(chatId, message.from, startParam);
+        }
         await this.sendLanguageSelectionMenu(
           chatId,
           message.from?.first_name || 'Друг',
         );
+      } else if (await this.handleButtonTextCommand(chatId, text)) {
+        return;
+      } else if (this.chatInputMode.get(chatId) === 'awaiting_weight') {
+        await this.handleWeightInput(chatId, text);
+      } else if (this.chatInputMode.get(chatId) === 'awaiting_meal') {
+        await this.handleTextMealLog(chatId, text);
       } else if (text.startsWith('/notify_off') || text.startsWith('/mute')) {
         this.mutedChatIds.add(chatId);
         const lang = this.getUserLang(chatId);
@@ -454,22 +491,70 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   // ─── Persistent Bottom Reply Keyboard ───────────────────────
   private getPersistentKeyboard(chatId: number) {
     const lang = this.getUserLang(chatId);
-    const label =
+    const isTrainer = this.trainerChatIds.has(chatId);
+
+    const openApp =
       lang === 'uz'
         ? '🚀 CaloFit App-ni ochish'
         : lang === 'en'
           ? '🚀 Open CaloFit App'
           : '🚀 Открыть CaloFit App';
 
+    const logMealBtn =
+      lang === 'uz'
+        ? '📸 Ovqat yozish'
+        : lang === 'en'
+          ? '📸 Log Meal'
+          : '📸 Записать еду';
+    const balanceBtn =
+      lang === 'uz'
+        ? '📊 Bugungi balans'
+        : lang === 'en'
+          ? '📊 My Balance'
+          : '📊 Мой баланс';
+    const weightBtn =
+      lang === 'uz'
+        ? '⚖️ Vazn kiritish'
+        : lang === 'en'
+          ? '⚖️ Log Weight'
+          : '⚖️ Записать вес';
+    const notifyBtn =
+      lang === 'uz'
+        ? '🔔 Eslatmalar'
+        : lang === 'en'
+          ? '🔔 Reminders'
+          : '🔔 Уведомления';
+    const langBtn =
+      lang === 'uz' ? '🌐 Til' : lang === 'en' ? '🌐 Language' : '🌐 Язык';
+    const helpBtn =
+      lang === 'uz' ? '❓ Yordam' : lang === 'en' ? '❓ Help' : '❓ Помощь';
+
+    const keyboard: any[][] = [
+      [{ text: openApp, web_app: { url: this.getWebAppUrl(chatId) } }],
+      [{ text: logMealBtn }, { text: balanceBtn }],
+      [{ text: weightBtn }, { text: notifyBtn }],
+    ];
+
+    if (isTrainer) {
+      const clientsBtn =
+        lang === 'uz'
+          ? '🏋️ O‘quvchilarim'
+          : lang === 'en'
+            ? '🏋️ My Clients'
+            : '🏋️ Мои ученицы';
+      const missingBtn =
+        lang === 'uz'
+          ? '🔴 Kim kiritmadi'
+          : lang === 'en'
+            ? '🔴 Missing Today'
+            : '🔴 Кто не ел';
+      keyboard.push([{ text: clientsBtn }, { text: missingBtn }]);
+    }
+
+    keyboard.push([{ text: langBtn }, { text: helpBtn }]);
+
     return {
-      keyboard: [
-        [
-          {
-            text: label,
-            web_app: { url: this.getWebAppUrl(chatId) },
-          },
-        ],
-      ],
+      keyboard,
       resize_keyboard: true,
       is_persistent: true,
     };
@@ -653,6 +738,16 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     } else if (data.startsWith('ask_meal:')) {
       const type = data.replace('ask_meal:', '');
       await this.handleAskMealQuery(chatId, type);
+    } else if (data === 'log_last_meal') {
+      await this.saveLastAnalyzedMealToLog(chatId);
+    } else if (data === 'prompt_add_meal') {
+      this.chatInputMode.set(chatId, 'awaiting_meal');
+      await this.sendMealPromptMessage(chatId);
+    } else if (data === 'prompt_log_weight') {
+      this.chatInputMode.set(chatId, 'awaiting_weight');
+      await this.sendWeightPromptMessage(chatId);
+    } else if (data === 'trainer_remind_missing') {
+      await this.remindMissingFromTelegram(chatId);
     }
   }
 
@@ -941,6 +1036,13 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       const appBtn =
         lang === 'uz' ? '🚀 CaloFit App-ni ochish' : lang === 'en' ? '🚀 Open CaloFit App' : '🚀 Открыть CaloFit App';
 
+      const saveLogBtn =
+        lang === 'uz'
+          ? '✅ Kundalikka qo‘shish'
+          : lang === 'en'
+            ? '✅ Log to Diary'
+            : '✅ Записать в дневник';
+
       await fetch(`https://api.telegram.org/bot${this.botToken}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -950,6 +1052,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
           parse_mode: 'Markdown',
           reply_markup: {
             inline_keyboard: [
+              [{ text: saveLogBtn, callback_data: 'log_last_meal' }],
               [
                 { text: qHealthy, callback_data: 'ask_meal:healthy' },
                 { text: qDiet, callback_data: 'ask_meal:diet' },
@@ -1241,6 +1344,624 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     } catch (err) {
       this.logger.warn(`Failed to send direct TG message to ${chatId}: ${err}`);
       return false;
+    }
+  }
+
+  // ─── Find Linked DB User by ChatId ──────────────────────────
+  private async findUserByChatId(chatId: number) {
+    return this.prisma.user.findFirst({
+      where: { telegramChatId: String(chatId) },
+      include: { profile: true },
+    });
+  }
+
+  private getLocalMealType(): MealType {
+    const localHour = (new Date().getUTCHours() + 5) % 24;
+    if (localHour >= 5 && localHour < 11) return MealType.BREAKFAST;
+    if (localHour >= 11 && localHour < 16) return MealType.LUNCH;
+    if (localHour >= 18 && localHour < 23) return MealType.DINNER;
+    return MealType.SNACK;
+  }
+
+  private buildProgressBar(calories: number, goal: number): string {
+    const safeGoal = goal > 0 ? goal : 2000;
+    const ratio = Math.min(1, calories / safeGoal);
+    const filled = Math.round(ratio * 8);
+    const empty = Math.max(0, 8 - filled);
+    const bar = '🟩'.repeat(filled) + '⬜'.repeat(empty);
+    const pct = Math.round((calories / safeGoal) * 100);
+    return `${bar} <b>${Math.round(calories)} / ${safeGoal}</b> (${pct}%)`;
+  }
+
+  // ─── 5. Deep-link Invite (/start FIT-XXXXXX) ────────────────
+  private async handleStartInvite(
+    chatId: number,
+    fromUser: any,
+    rawParam: string,
+  ) {
+    const code = rawParam.trim().toUpperCase();
+    if (!code.startsWith('FIT-')) return;
+
+    this.pendingInviteByChatId.set(chatId, code);
+    const lang = this.getUserLang(chatId);
+
+    const trainer = await this.prisma.user.findFirst({
+      where: { inviteCode: code, role: { in: ['TRAINER', 'ADMIN'] } },
+      select: {
+        id: true,
+        email: true,
+        telegramUsername: true,
+        profile: { select: { name: true } },
+      },
+    });
+
+    if (!trainer) return;
+    const trainerName =
+      trainer.profile?.name || trainer.telegramUsername || trainer.email;
+
+    const existingUser = await this.prisma.user.findFirst({
+      where: {
+        OR: [
+          { telegramChatId: String(chatId) },
+          ...(fromUser?.id ? [{ telegramId: String(fromUser.id) }] : []),
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      await this.prisma.user.update({
+        where: { id: existingUser.id },
+        data: { trainerId: trainer.id },
+      });
+    }
+
+    const msg =
+      lang === 'uz'
+        ? `✅ Siz <b>${trainerName}</b> trenerga ulandingiz! Ilovani oching 👇`
+        : lang === 'en'
+          ? `✅ You are linked to trainer <b>${trainerName}</b>! Open the app below 👇`
+          : `✅ Вы автоматически привязаны к тренеру <b>${trainerName}</b>! Нажмите «Открыть CaloFit» ниже 👇`;
+
+    await this.sendDirectNotification(chatId, msg);
+  }
+
+  // ─── Button-Driven Commands (No '/' needed) ─────────────────
+  private async handleButtonTextCommand(
+    chatId: number,
+    text: string,
+  ): Promise<boolean> {
+    if (
+      text === '📸 Записать еду' ||
+      text === '📸 Ovqat yozish' ||
+      text === '📸 Log Meal'
+    ) {
+      this.chatInputMode.set(chatId, 'awaiting_meal');
+      await this.sendMealPromptMessage(chatId);
+      return true;
+    }
+
+    if (
+      text === '📊 Мой баланс' ||
+      text === '📊 Bugungi balans' ||
+      text === '📊 My Balance'
+    ) {
+      this.chatInputMode.delete(chatId);
+      await this.sendMyDailyBalance(chatId);
+      return true;
+    }
+
+    if (
+      text === '⚖️ Записать вес' ||
+      text === '⚖️ Vazn kiritish' ||
+      text === '⚖️ Log Weight'
+    ) {
+      this.chatInputMode.set(chatId, 'awaiting_weight');
+      await this.sendWeightPromptMessage(chatId);
+      return true;
+    }
+
+    if (
+      text === '🔔 Уведомления' ||
+      text === '🔔 Eslatmalar' ||
+      text === '🔔 Reminders'
+    ) {
+      this.chatInputMode.delete(chatId);
+      await this.sendNotificationsMenu(chatId);
+      return true;
+    }
+
+    if (text === '🌐 Язык' || text === '🌐 Til' || text === '🌐 Language') {
+      this.chatInputMode.delete(chatId);
+      await this.sendLanguageOnlyMenu(chatId);
+      return true;
+    }
+
+    if (text === '❓ Помощь' || text === '❓ Yordam' || text === '❓ Help') {
+      this.chatInputMode.delete(chatId);
+      await this.sendHelpMessage(chatId);
+      return true;
+    }
+
+    if (
+      text === '🏋️ Мои ученицы' ||
+      text === '🏋️ O‘quvchilarim' ||
+      text === '🏋️ My Clients'
+    ) {
+      this.chatInputMode.delete(chatId);
+      await this.sendTrainerClientsSummary(chatId, false);
+      return true;
+    }
+
+    if (
+      text === '🔴 Кто не ел' ||
+      text === '🔴 Kim kiritmadi' ||
+      text === '🔴 Missing Today'
+    ) {
+      this.chatInputMode.delete(chatId);
+      await this.sendTrainerClientsSummary(chatId, true);
+      return true;
+    }
+
+    return false;
+  }
+
+  private async sendMealPromptMessage(chatId: number) {
+    const lang = this.getUserLang(chatId);
+    const msg =
+      lang === 'uz'
+        ? '📸 Taom rasmini yuboring <b>yoki matn bilan yozing</b> (masalan: <i>«2 ta tuxum va sutli kofe»</i>):'
+        : lang === 'en'
+          ? '📸 Send a meal photo <b>or type what you ate</b> (e.g., <i>"2 boiled eggs and coffee"</i>):'
+          : '📸 Отправьте фото еды <b>или просто напишите текстом</b> (например: <i>«Съела 2 яйца и кофе с молоком»</i>):';
+    await this.sendDirectNotification(chatId, msg);
+  }
+
+  private async sendWeightPromptMessage(chatId: number) {
+    const lang = this.getUserLang(chatId);
+    const msg =
+      lang === 'uz'
+        ? '⚖️ Bugungi vazningizni raqam bilan yozing (masalan: <b>68.5</b>):'
+        : lang === 'en'
+          ? '⚖️ Reply with your current weight as a number (e.g. <b>68.5</b>):'
+          : '⚖️ Напишите ваш текущий вес числом (например: <b>68.5</b>):';
+    await this.sendDirectNotification(chatId, msg);
+  }
+
+  // ─── 3. Log Weight Directly in Bot ──────────────────────────
+  private async handleWeightInput(chatId: number, text: string) {
+    const lang = this.getUserLang(chatId);
+    const normalized = text.replace(',', '.').replace(/[^\d.]/g, '');
+    const weight = parseFloat(normalized);
+
+    if (!weight || isNaN(weight) || weight < 25 || weight > 350) {
+      const err =
+        lang === 'uz'
+          ? '⚠️ Iltimos, to‘g‘ri vazn kiriting (masalan: 68.5)'
+          : lang === 'en'
+            ? '⚠️ Please enter a valid weight number (e.g. 68.5)'
+            : '⚠️ Пожалуйста, введите вес числом от 25 до 350 (например: 68.5)';
+      await this.sendDirectNotification(chatId, err);
+      return;
+    }
+
+    this.chatInputMode.delete(chatId);
+    const user = await this.findUserByChatId(chatId);
+    if (!user) {
+      await this.sendDirectNotification(
+        chatId,
+        '⚠️ Сначала откройте CaloFit App один раз, чтобы привязать ваш профиль.',
+      );
+      return;
+    }
+
+    const prevWeight = user.profile?.weightKg
+      ? Number(user.profile.weightKg)
+      : null;
+
+    await this.prisma.weightLog.create({
+      data: { userId: user.id, weightKg: weight },
+    });
+
+    if (user.profile) {
+      await this.prisma.profile.update({
+        where: { userId: user.id },
+        data: { weightKg: weight },
+      });
+    }
+
+    const diff =
+      prevWeight !== null ? Math.round((weight - prevWeight) * 10) / 10 : 0;
+    const diffText =
+      diff !== 0 ? ` (${diff > 0 ? `+${diff}` : diff} кг)` : '';
+
+    const okMsg =
+      lang === 'uz'
+        ? `✅ Vazn saqlandi: <b>${weight} kg</b>${diffText}!`
+        : lang === 'en'
+          ? `✅ Weight updated: <b>${weight} kg</b>${diffText}!`
+          : `✅ Вес обновлён: <b>${weight} кг</b>${diffText}!`;
+
+    await this.sendDirectNotification(chatId, okMsg);
+  }
+
+  // ─── 1 & 4. Log Meal by Text + Daily Progress Bar ──────────
+  private async handleTextMealLog(chatId: number, text: string) {
+    this.chatInputMode.delete(chatId);
+    const lang = this.getUserLang(chatId);
+    await this.sendChatAction(chatId, 'typing');
+
+    const user = await this.findUserByChatId(chatId);
+    if (!user) {
+      await this.sendDirectNotification(
+        chatId,
+        '⚠️ Сначала откройте CaloFit App один раз, чтобы привязать ваш дневник.',
+      );
+      return;
+    }
+
+    try {
+      const prompt = `Оцени блюдо из текста: "${text}". Верни ТОЛЬКО валидный JSON без markdown: {"foodName": string, "portionSize": string, "calories": number, "protein": number, "fat": number, "carbs": number, "healthAdvice": string}. Язык ответа: ${lang}.`;
+      const raw = await this.chatService.getResponse({ message: prompt });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('NO_JSON');
+      const parsed = JSON.parse(jsonMatch[0]);
+
+      const cal = Math.max(0, Math.round(Number(parsed.calories) || 0));
+      const p = Math.max(0, Math.round(Number(parsed.protein) || 0));
+      const f = Math.max(0, Math.round(Number(parsed.fat) || 0));
+      const c = Math.max(0, Math.round(Number(parsed.carbs) || 0));
+
+      await this.prisma.mealLog.create({
+        data: {
+          userId: user.id,
+          mealType: this.getLocalMealType(),
+          foodName: String(parsed.foodName || text).slice(0, 250),
+          portionSize: String(parsed.portionSize || '1 порция').slice(0, 90),
+          calories: cal,
+          protein: p,
+          fat: f,
+          carbs: c,
+          ingredients: [],
+          healthAdvice: parsed.healthAdvice || null,
+        },
+      });
+
+      await this.sendMealLoggedWithProgress(
+        chatId,
+        user.id,
+        user.profile?.dailyCalorieGoal ?? 2000,
+        String(parsed.foodName || text),
+        cal,
+      );
+    } catch {
+      const err =
+        lang === 'uz'
+          ? '⚠️ Taomni aniqlab bo‘lmadi. Iltimos, aniqroq yozing yoki rasm yuboring.'
+          : lang === 'en'
+            ? '⚠️ Could not parse meal. Please describe it more clearly or send a photo.'
+            : '⚠️ Не удалось распознать блюдо. Напишите чуть подробнее или отправьте фото!';
+      await this.sendDirectNotification(chatId, err);
+    }
+  }
+
+  private async saveLastAnalyzedMealToLog(chatId: number) {
+    const lang = this.getUserLang(chatId);
+    const meal = this.lastAnalyzedMeal.get(chatId);
+    if (!meal) {
+      await this.sendDirectNotification(
+        chatId,
+        '⚠️ Сначала отправьте фото блюда.',
+      );
+      return;
+    }
+
+    const user = await this.findUserByChatId(chatId);
+    if (!user) {
+      await this.sendDirectNotification(
+        chatId,
+        '⚠️ Откройте CaloFit App один раз, чтобы привязать ваш дневник.',
+      );
+      return;
+    }
+
+    await this.prisma.mealLog.create({
+      data: {
+        userId: user.id,
+        mealType: this.getLocalMealType(),
+        foodName: meal.foodName.slice(0, 250),
+        portionSize: (meal.portionSize || '1 порция').slice(0, 90),
+        calories: meal.calories,
+        protein: meal.protein,
+        fat: meal.fat,
+        carbs: meal.carbs,
+        ingredients: [],
+        healthAdvice: meal.healthAdvice || null,
+      },
+    });
+
+    await this.sendMealLoggedWithProgress(
+      chatId,
+      user.id,
+      user.profile?.dailyCalorieGoal ?? 2000,
+      meal.foodName,
+      meal.calories,
+    );
+  }
+
+  private async sendMealLoggedWithProgress(
+    chatId: number,
+    userId: string,
+    dailyGoal: number,
+    foodName: string,
+    addedCal: number,
+  ) {
+    const lang = this.getUserLang(chatId);
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+    const todayLogs = await this.prisma.mealLog.findMany({
+      where: { userId, loggedAt: { gte: startOfDay, lte: endOfDay } },
+      select: { calories: true },
+    });
+    const totalCal = todayLogs.reduce((s, m) => s + Number(m.calories), 0);
+    const bar = this.buildProgressBar(totalCal, dailyGoal);
+
+    const text =
+      lang === 'uz'
+        ? `✅ <b>Saqlandi:</b> ${foodName} (+${Math.round(addedCal)} kkal)\n\n📊 Bugungi natija:\n${bar}`
+        : lang === 'en'
+          ? `✅ <b>Logged:</b> ${foodName} (+${Math.round(addedCal)} kcal)\n\n📊 Today's progress:\n${bar}`
+          : `✅ <b>Записано:</b> ${foodName} (+${Math.round(addedCal)} ккал)\n\n📊 Баланс за сегодня:\n${bar}`;
+
+    const addMoreLabel =
+      lang === 'uz'
+        ? '📸 Yana qo‘shish'
+        : lang === 'en'
+          ? '📸 Add another meal'
+          : '📸 Добавить ещё';
+
+    await fetch(`https://api.telegram.org/bot${this.botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: addMoreLabel, callback_data: 'prompt_add_meal' }],
+            [
+              {
+                text:
+                  lang === 'uz'
+                    ? '🚀 CaloFit App'
+                    : lang === 'en'
+                      ? '🚀 Open CaloFit'
+                      : '🚀 Открыть CaloFit',
+                web_app: { url: this.getWebAppUrl(chatId) },
+              },
+            ],
+          ],
+        },
+      }),
+    });
+  }
+
+  private async sendMyDailyBalance(chatId: number) {
+    const lang = this.getUserLang(chatId);
+    const user = await this.findUserByChatId(chatId);
+    if (!user) {
+      await this.sendDirectNotification(
+        chatId,
+        '⚠️ Откройте CaloFit App один раз, чтобы увидеть свой баланс.',
+      );
+      return;
+    }
+
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+    const logs = await this.prisma.mealLog.findMany({
+      where: { userId: user.id, loggedAt: { gte: startOfDay, lte: endOfDay } },
+      select: { calories: true, protein: true, fat: true, carbs: true },
+    });
+
+    const totals = logs.reduce(
+      (acc, l) => ({
+        cal: acc.cal + Number(l.calories),
+        p: acc.p + Number(l.protein),
+        f: acc.f + Number(l.fat),
+        c: acc.c + Number(l.carbs),
+      }),
+      { cal: 0, p: 0, f: 0, c: 0 },
+    );
+
+    const goal = user.profile?.dailyCalorieGoal ?? 2000;
+    const bar = this.buildProgressBar(totals.cal, goal);
+    const text =
+      lang === 'uz'
+        ? `📊 <b>Bugungi balansingiz:</b>\n${bar}\n\n🍽️ Ovqatlar: ${logs.length}\n🔹 Oqsil: ${Math.round(totals.p)}g · Yog‘: ${Math.round(totals.f)}g · Uglevod: ${Math.round(totals.c)}g`
+        : lang === 'en'
+          ? `📊 <b>Your Daily Balance:</b>\n${bar}\n\n🍽️ Meals: ${logs.length}\n🔹 P: ${Math.round(totals.p)}g · F: ${Math.round(totals.f)}g · C: ${Math.round(totals.c)}g`
+          : `📊 <b>Ваш баланс за сегодня:</b>\n${bar}\n\n🍽️ Приёмов пищи: ${logs.length}\n🔹 Б: ${Math.round(totals.p)}г · Ж: ${Math.round(totals.f)}г · У: ${Math.round(totals.c)}г`;
+
+    await this.sendDirectNotification(chatId, text);
+  }
+
+  // ─── 2. Trainer Commands via Buttons in Telegram ────────────
+  private async sendTrainerClientsSummary(
+    chatId: number,
+    onlyMissing: boolean,
+  ) {
+    const trainer = await this.findUserByChatId(chatId);
+    if (!trainer || (trainer.role !== 'TRAINER' && trainer.role !== 'ADMIN')) {
+      await this.sendDirectNotification(
+        chatId,
+        '⚠️ Эта кнопка доступна только тренерам.',
+      );
+      return;
+    }
+
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+    const clients = await this.prisma.user.findMany({
+      where: { trainerId: trainer.id },
+      select: {
+        email: true,
+        telegramUsername: true,
+        profile: { select: { name: true, dailyCalorieGoal: true } },
+        mealLogs: {
+          where: { loggedAt: { gte: startOfDay, lte: endOfDay } },
+          select: { calories: true },
+        },
+      },
+    });
+
+    if (clients.length === 0) {
+      await this.sendDirectNotification(
+        chatId,
+        `👥 У вас пока нет подключённых учениц.\nВаш инвайт-код: <b>${trainer.inviteCode || 'откройте /trainer'}</b>`,
+      );
+      return;
+    }
+
+    const list = onlyMissing
+      ? clients.filter((c) => c.mealLogs.length === 0)
+      : clients;
+
+    if (onlyMissing && list.length === 0) {
+      await this.sendDirectNotification(
+        chatId,
+        '🎉 Все ваши ученицы сегодня уже записали питание!',
+      );
+      return;
+    }
+
+    const lines = list.slice(0, 20).map((c) => {
+      const name =
+        c.profile?.name ||
+        (c.telegramUsername ? `@${c.telegramUsername}` : c.email.split('@')[0]);
+      const cal = Math.round(
+        c.mealLogs.reduce((s, m) => s + Number(m.calories), 0),
+      );
+      const goal = c.profile?.dailyCalorieGoal ?? 2000;
+      const icon = c.mealLogs.length === 0 ? '🔴' : cal > goal * 1.1 ? '🟠' : '🟢';
+      return `${icon} <b>${name}</b> — ${cal} / ${goal} ккал`;
+    });
+
+    const title = onlyMissing
+      ? `🔴 <b>Не ели сегодня (${list.length}):</b>`
+      : `🏋️ <b>Ваши ученицы (${list.length}):</b>`;
+
+    await fetch(`https://api.telegram.org/bot${this.botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: `${title}\n\n${lines.join('\n')}`,
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: '🔔 Напомнить не евшим',
+                callback_data: 'trainer_remind_missing',
+              },
+            ],
+            [
+              {
+                text: '🚀 Открыть кабинет тренера',
+                web_app: { url: `${this.webAppBaseUrl}/${this.getUserLang(chatId)}/trainer` },
+              },
+            ],
+          ],
+        },
+      }),
+    });
+  }
+
+  private async remindMissingFromTelegram(chatId: number) {
+    const trainer = await this.findUserByChatId(chatId);
+    if (!trainer || (trainer.role !== 'TRAINER' && trainer.role !== 'ADMIN')) {
+      return;
+    }
+
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+    const clients = await this.prisma.user.findMany({
+      where: { trainerId: trainer.id },
+      select: {
+        telegramChatId: true,
+        mealLogs: {
+          where: { loggedAt: { gte: startOfDay, lte: endOfDay } },
+          select: { id: true },
+        },
+      },
+    });
+
+    const missing = clients.filter((c) => c.mealLogs.length === 0);
+    const trainerName =
+      trainer.profile?.name || trainer.telegramUsername || 'Тренер';
+    let sent = 0;
+
+    for (const c of missing) {
+      if (c.telegramChatId) {
+        const ok = await this.sendDirectNotification(
+          c.telegramChatId,
+          `👋 Привет! <b>${trainerName}</b> напоминает: не забудь записать сегодняшний рацион в CaloFit 💚`,
+        );
+        if (ok) sent++;
+      }
+    }
+
+    await this.sendDirectNotification(
+      chatId,
+      `✅ Напоминания отправлены: <b>${sent} из ${missing.length}</b>.`,
+    );
+  }
+
+  // ─── Weekly Sunday Weight Check-In (09:00 GMT+5) ────────────
+  @Cron('0 4 * * 0')
+  async sendWeeklyWeightCheckIn() {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: { telegramChatId: { not: null } },
+        select: { telegramChatId: true },
+      });
+
+      for (const u of users) {
+        if (!u.telegramChatId) continue;
+        await fetch(
+          `https://api.telegram.org/bot${this.botToken}/sendMessage`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: u.telegramChatId,
+              text: '⚖️ <b>Воскресный чек-ин веса!</b>\nНажмите кнопку ниже и отправьте свой текущий вес, чтобы обновить график прогресса 💚',
+              parse_mode: 'HTML',
+              reply_markup: {
+                inline_keyboard: [
+                  [
+                    {
+                      text: '⚖️ Записать вес',
+                      callback_data: 'prompt_log_weight',
+                    },
+                  ],
+                ],
+              },
+            }),
+          },
+        );
+      }
+    } catch (err) {
+      this.logger.error('Failed to send weekly weight check-in', err);
     }
   }
 }
