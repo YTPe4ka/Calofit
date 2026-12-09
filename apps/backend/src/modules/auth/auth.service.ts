@@ -1186,10 +1186,11 @@ export class AuthService {
       (user.subscriptionExpiresAt
         ? new Date(user.subscriptionExpiresAt) > now
         : false);
-    const hasAccess = user.role === 'ADMIN' || isSubActive || isTrialActive;
+    const isUnlimitedRole = user.role === 'ADMIN' || user.role === 'TRAINER';
+    const hasAccess = isUnlimitedRole || isSubActive || isTrialActive;
 
     let daysRemaining = 0;
-    if (user.role === 'ADMIN') {
+    if (isUnlimitedRole) {
       daysRemaining = 9999;
     } else if (isSubActive && user.subscriptionExpiresAt) {
       daysRemaining = Math.max(
@@ -1212,16 +1213,18 @@ export class AuthService {
     const tier =
       user.role === 'ADMIN'
         ? 'ADMIN'
-        : isSubActive
+        : user.role === 'TRAINER'
           ? 'PREMIUM'
-          : isTrialActive
-            ? 'TRIAL'
-            : 'EXPIRED';
+          : isSubActive
+            ? 'PREMIUM'
+            : isTrialActive
+              ? 'TRIAL'
+              : 'EXPIRED';
 
     return {
       hasAccess,
       isTrialActive,
-      isSubscriptionActive: isSubActive,
+      isSubscriptionActive: isUnlimitedRole || isSubActive,
       subscriptionTier: tier,
       daysRemaining,
       trialEndsAt: user.trialEndsAt,

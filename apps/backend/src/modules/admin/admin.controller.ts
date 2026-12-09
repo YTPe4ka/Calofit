@@ -141,4 +141,39 @@ export class AdminController {
     await this.verifyAdminAccess(req, adminKey);
     return this.adminService.broadcastNotification(body || {});
   }
+
+  @Get('trainers')
+  @Public()
+  @ApiOperation({ summary: 'Список всех тренеров, их активность и ученики' })
+  @ApiHeader({ name: 'x-admin-key', required: false })
+  async getTrainers(
+    @Req() req: any,
+    @Headers('x-admin-key') adminKey?: string,
+  ) {
+    await this.verifyAdminAccess(req, adminKey);
+    return this.adminService.getTrainers();
+  }
+
+  @Post('trainers/:trainerId/subscription')
+  @Public()
+  @ApiOperation({ summary: 'Выдать подписку сразу всем ученикам тренера' })
+  @ApiHeader({ name: 'x-admin-key', required: false })
+  async grantTrainerClientsSubscription(
+    @Param('trainerId') trainerId: string,
+    @Req() req: any,
+    @Headers('x-admin-key') adminKey?: string,
+    @Body()
+    body?: {
+      days?: number;
+      trialDays?: number;
+      isLifetime?: boolean;
+      deactivate?: boolean;
+    },
+  ) {
+    await this.verifyAdminAccess(req, adminKey);
+    return this.adminService.grantTrainerClientsSubscription(
+      trainerId,
+      body || {},
+    );
+  }
 }

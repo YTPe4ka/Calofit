@@ -248,6 +248,13 @@ export class AdminService {
       inviteCode = `FIT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     }
 
+    if (params.role === 'TRAINER') {
+      isSubActive = true;
+      const lifetimeDate = new Date();
+      lifetimeDate.setFullYear(lifetimeDate.getFullYear() + 50);
+      newSubscriptionExpiresAt = lifetimeDate;
+    }
+
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -345,5 +352,155 @@ export class AdminService {
     }
 
     return { success: true };
+  }
+
+  // ─── Trainers Overview & Bulk Client Subscriptions ──
+  async getTrainers() {
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const startOfDay = new Date(`${todayStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${todayStr}T23:59:59.999Z`);
+
+    const trainers = await this.prisma.user.findMany({
+      where: {
+        OR: [{ role: 'TRAINER' }, { clients: { some: {} } }],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        inviteCode: true,
+        telegramUsername: true,
+        createdAt: true,
+        profile: { select: { name: true } },
+        notesWritten: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+        _count: {
+          select: {
+            clients: true,
+            notesWritten: true,
+          },
+        },
+        clients: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            email: true,
+            telegramUsername: true,
+            trialEndsAt: true,
+            subscriptionExpiresAt: true,
+            isSubscriptionActive: true,
+            profile: { select: { name: true, weightKg: true } },
+            mealLogs: {
+              where: { loggedAt: { gte: startOfDay, lte: endOfDay } },
+              select: { id: true },
+            },
+          },
+        },
+      },
+    });
+
+    return trainers.map((t) => {
+      const formattedClients = t.clients.map((c) => {
+        const isSub =
+          c.isSubscriptionActive ||
+          (c.subscriptionExpiresAt && new Date(c.subscriptionExpiresAt) > now);
+        const isTr = c.trialEndsAt && new Date(c.trialEndsAt) > now;
+
+        let status: 'ACTIVE' | 'TRIAL' | 'EXPIRED' = 'EXPIRED';
+        let daysRemaining = 0;
+
+        if (isSub) {
+          status = 'ACTIVE';
+          daysRemaining = c.subscriptionExpiresAt
+            ? Math.max(
+                0,
+                Math.ceil(
+                  (new Date(c.subscriptionExpiresAt).getTime() - now.getTime()) /
+                    (1000 * 60 * 60 * 24),
+                ),
+              )
+            : 9999;
+        } else if (isTr) {
+          status = 'TRIAL';
+          daysRemaining = Math.max(
+            0,
+            Math.ceil(
+              (new Date(c.trialEndsAt).getTime() - now.getTime()) /
+                (1000 * 60 * 60 * 24),
+            ),
+          );
+        }
+
+        return {
+          id: c.id,
+          email: c.email,
+          name: c.profile?.name || c.telegramUsername || c.email.split('@')[0],
+          telegramUsername: c.telegramUsername,
+          weightKg: c.profile?.weightKg ? Number(c.profile.weightKg) : null,
+          status,
+          daysRemaining,
+          mealsToday: c.mealLogs.length,
+        };
+      });
+
+      return {
+        id: t.id,
+        email: t.email,
+        role: t.role,
+        name: t.profile?.name || t.telegramUsername || t.email.split('@')[0],
+        telegramUsername: t.telegramUsername,
+        inviteCode: t.inviteCode,
+        createdAt: t.createdAt,
+        clientsCount: t._count.clients,
+        activeTodayCount: formattedClients.filter((c) => c.mealsToday > 0).length,
+        notesCount: t._count.notesWritten,
+        lastNoteAt: t.notesWritten[0]?.createdAt ?? null,
+        clients: formattedClients,
+      };
+    });
+  }
+
+  async grantTrainerClientsSubscription(
+    trainerId: string,
+    params: {
+      days?: number;
+      trialDays?: number;
+      isLifetime?: boolean;
+      deactivate?: boolean;
+    },
+  ) {
+    const trainer = await this.prisma.user.findUnique({
+      where: { id: trainerId },
+      select: {
+        id: true,
+        email: true,
+        profile: { select: { name: true } },
+        clients: { select: { id: true } },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException({
+        error: 'TRAINER_NOT_FOUND',
+        message: 'Тренер не найден',
+      });
+    }
+
+    let updatedCount = 0;
+    for (const client of trainer.clients) {
+      await this.updateSubscription(client.id, params);
+      updatedCount++;
+    }
+
+    return {
+      success: true,
+      updatedCount,
+      trainerName: trainer.profile?.name || trainer.email,
+    };
   }
 }

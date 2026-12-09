@@ -52,6 +52,30 @@ interface AdminUser {
   daysRemaining: number;
 }
 
+interface AdminTrainer {
+  id: string;
+  email: string;
+  role: 'USER' | 'TRAINER' | 'ADMIN';
+  name: string;
+  telegramUsername?: string;
+  inviteCode?: string;
+  createdAt: string;
+  clientsCount: number;
+  activeTodayCount: number;
+  notesCount: number;
+  lastNoteAt: string | null;
+  clients: Array<{
+    id: string;
+    email: string;
+    name: string;
+    telegramUsername?: string;
+    weightKg: number | null;
+    status: 'ACTIVE' | 'TRIAL' | 'EXPIRED';
+    daysRemaining: number;
+    mealsToday: number;
+  }>;
+}
+
 export default function AdminPage() {
   const { user } = useAuth();
   const params = useParams();
@@ -63,6 +87,9 @@ export default function AdminPage() {
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [trainers, setTrainers] = useState<AdminTrainer[]>([]);
+  const [expandedTrainerId, setExpandedTrainerId] = useState<string | null>(null);
+  const [isBulkLoading, setIsBulkLoading] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState<string | null>(null);
@@ -93,12 +120,14 @@ export default function AdminPage() {
   const fetchAdminData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [statsRes, usersRes] = await Promise.all([
+      const [statsRes, usersRes, trainersRes] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/users', { params: { query: searchQuery } }),
+        api.get('/admin/trainers'),
       ]);
       setStats(statsRes.data);
       setUsers(usersRes.data.users || []);
+      setTrainers(trainersRes.data || []);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Не удалось загрузить данные администратора');
     } finally {
@@ -140,6 +169,27 @@ export default function AdminPage() {
       toast.error(err.response?.data?.message || 'Ошибка обновления подписки');
     } finally {
       setIsActionLoading(null);
+    }
+  };
+
+  const handleGrantTrainerClients = async (
+    trainerId: string,
+    options: {
+      days?: number;
+      trialDays?: number;
+      isLifetime?: boolean;
+      deactivate?: boolean;
+    },
+  ) => {
+    setIsBulkLoading(trainerId);
+    try {
+      const { data } = await api.post(`/admin/trainers/${trainerId}/subscription`, options);
+      toast.success(`Обновлена подписка для ${data.updatedCount} учеников (${data.trainerName})!`);
+      await fetchAdminData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Ошибка массового обновления подписок');
+    } finally {
+      setIsBulkLoading(null);
     }
   };
 
@@ -369,6 +419,155 @@ export default function AdminPage() {
             Отправить всем
           </button>
         </div>
+      </div>
+
+      {/* Trainers & Clients Management Section */}
+      <div className="glass p-6 rounded-3xl dark:bg-slate-900/50 dark:border-slate-800 space-y-5">
+        <div>
+          <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            🏋️ Тренеры и их ученики ({trainers.length})
+          </h2>
+          <p className="text-xs text-gray-400">
+            Активность тренеров, список учеников и массовая выдача подписок всем ученикам тренера
+          </p>
+        </div>
+
+        {trainers.length === 0 ? (
+          <div className="p-6 text-center text-xs text-gray-400">
+            Пока нет назначенных тренеров. Назначьте роль «🏋️ Тренер» любому пользователю ниже.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {trainers.map((trItem) => {
+              const isExpanded = expandedTrainerId === trItem.id;
+              const isBulkBusy = isBulkLoading === trItem.id;
+
+              return (
+                <div
+                  key={trItem.id}
+                  className="p-4 rounded-2xl bg-white/60 dark:bg-slate-900/70 border border-indigo-200/60 dark:border-indigo-900/40 space-y-3"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-gray-900 dark:text-white">
+                          {trItem.name}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-extrabold text-[10px] border border-indigo-500/20">
+                          🏋️ {trItem.role} · ♾️ Безлимит
+                        </span>
+                        {trItem.inviteCode && (
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-bold text-[10px]">
+                            {trItem.inviteCode}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-3 flex-wrap">
+                        <span>{trItem.email}</span>
+                        {trItem.telegramUsername && (
+                          <span className="text-sky-500 font-semibold">@{trItem.telegramUsername}</span>
+                        )}
+                      </div>
+
+                      <div className="text-[11px] text-gray-400 flex items-center gap-4 flex-wrap pt-0.5">
+                        <span>👥 Учеников: <b className="text-slate-700 dark:text-slate-200">{trItem.clientsCount}</b></span>
+                        <span>🍽️ Ели сегодня: <b className="text-emerald-500">{trItem.activeTodayCount}</b></span>
+                        <span>💬 Комментариев: <b className="text-indigo-500">{trItem.notesCount}</b></span>
+                        {trItem.lastNoteAt && (
+                          <span>
+                            Посл. активность: {new Date(trItem.lastNoteAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Bulk Actions for Trainer's Clients */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        onClick={() => handleGrantTrainerClients(trItem.id, { days: 30 })}
+                        disabled={isBulkBusy || trItem.clientsCount === 0}
+                        className="px-2.5 py-1.5 rounded-xl font-bold text-[11px] bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 cursor-pointer disabled:opacity-40"
+                      >
+                        🎁 Всем +1 Мес
+                      </button>
+                      <button
+                        onClick={() => handleGrantTrainerClients(trItem.id, { days: 90 })}
+                        disabled={isBulkBusy || trItem.clientsCount === 0}
+                        className="px-2.5 py-1.5 rounded-xl font-bold text-[11px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/30 cursor-pointer disabled:opacity-40"
+                      >
+                        🎁 Всем +3 Мес
+                      </button>
+                      <button
+                        onClick={() => handleGrantTrainerClients(trItem.id, { isLifetime: true })}
+                        disabled={isBulkBusy || trItem.clientsCount === 0}
+                        className="px-2.5 py-1.5 rounded-xl font-extrabold text-[11px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/30 cursor-pointer disabled:opacity-40"
+                      >
+                        👑 Всем Lifetime
+                      </button>
+                      <button
+                        onClick={() => handleGrantTrainerClients(trItem.id, { trialDays: 7 })}
+                        disabled={isBulkBusy || trItem.clientsCount === 0}
+                        className="px-2.5 py-1.5 rounded-xl font-bold text-[11px] bg-green-500/10 hover:bg-green-500/20 text-green-700 dark:text-green-300 border border-green-500/30 cursor-pointer disabled:opacity-40"
+                      >
+                        +7д Триал
+                      </button>
+                      <button
+                        onClick={() => setExpandedTrainerId(isExpanded ? null : trItem.id)}
+                        className="px-3 py-1.5 rounded-xl font-bold text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                      >
+                        {isExpanded ? 'Скрыть учеников ▲' : `Ученики (${trItem.clientsCount}) ▼`}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Expanded Clients List */}
+                  {isExpanded && (
+                    <div className="pt-3 border-t border-gray-200/60 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {trItem.clients.length === 0 ? (
+                        <p className="text-xs text-gray-400">У этого тренера пока нет учеников</p>
+                      ) : (
+                        trItem.clients.map((cl) => (
+                          <div
+                            key={cl.id}
+                            className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/50 border border-gray-200/50 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 dark:text-white truncate">{cl.name}</p>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {cl.telegramUsername ? `@${cl.telegramUsername}` : cl.email}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0 space-y-0.5">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                  cl.status === 'ACTIVE'
+                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                    : cl.status === 'TRIAL'
+                                      ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400'
+                                      : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {cl.status === 'ACTIVE'
+                                  ? `Премиум (${cl.daysRemaining}д)`
+                                  : cl.status === 'TRIAL'
+                                    ? `Триал (${cl.daysRemaining}д)`
+                                    : 'Истёк'}
+                              </span>
+                              <p className="text-[10px] text-slate-400">
+                                Сегодня: {cl.mealsToday} приёмов
+                              </p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* User Management Section */}
