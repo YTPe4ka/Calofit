@@ -1350,7 +1350,12 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   // ─── Find Linked DB User by ChatId ──────────────────────────
   private async findUserByChatId(chatId: number) {
     return this.prisma.user.findFirst({
-      where: { telegramChatId: String(chatId) },
+      where: {
+        OR: [
+          { telegramChatId: String(chatId) },
+          { telegramId: String(chatId) },
+        ],
+      },
       include: { profile: true },
     });
   }

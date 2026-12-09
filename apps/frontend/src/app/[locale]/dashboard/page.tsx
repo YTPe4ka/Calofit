@@ -121,6 +121,13 @@ export default function DashboardPage({ params }: { params: { locale: string } }
     }
   }, [authLoading, refreshSession]);
 
+  // Redirect new users without a profile to the full 3-step onboarding registration (/profile)
+  useEffect(() => {
+    if (!authLoading && user && user.hasProfile === false) {
+      router.replace('/profile');
+    }
+  }, [authLoading, user, router]);
+
   // Handle ?invite=CODE auto-join for trainer
   useEffect(() => {
     if (!authLoading && user && typeof window !== 'undefined') {

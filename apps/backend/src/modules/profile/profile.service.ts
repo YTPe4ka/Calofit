@@ -81,9 +81,13 @@ export class ProfileService {
     });
 
     if (!existing) {
-      throw new NotFoundException({
-        error: 'NOT_FOUND',
-        message: 'Profil topilmadi',
+      return this.create(userId, {
+        name: dto.name?.trim() || 'Foydalanuvchi',
+        dateOfBirth: dto.dateOfBirth || '1998-01-01',
+        gender: dto.gender || Gender.FEMALE,
+        heightCm: dto.heightCm ?? 170,
+        weightKg: dto.weightKg ?? 65,
+        goal: dto.goal || Goal.MAINTAIN,
       });
     }
 
