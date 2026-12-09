@@ -156,7 +156,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     // Store base URL without locale path — locale is appended dynamically per user
     const rawUrl =
       this.config.get<string>('TELEGRAM_WEBAPP_URL') ||
-      'https://calofit-liart.vercel.app/ru/dashboard';
+      'https://calofit-liart.vercel.app/uz/dashboard';
     // Strip any trailing locale/path like /ru/dashboard to get base URL
     this.webAppBaseUrl = rawUrl.replace(/\/(uz|ru|en)(\/.*)?$/, '');
   }
@@ -176,7 +176,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Dynamic WebApp URL per User Language ────────────────────
   private getWebAppUrl(chatId?: number): string {
-    const lang = chatId ? this.getUserLang(chatId) : 'ru';
+    const lang = chatId ? this.getUserLang(chatId) : 'uz';
     const invite = chatId ? this.pendingInviteByChatId.get(chatId) : undefined;
     const base = `${this.webAppBaseUrl}/${lang}/dashboard`;
     return invite ? `${base}?invite=${encodeURIComponent(invite)}` : base;
@@ -356,12 +356,12 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     if (!chatId) return;
 
     // Track active subscriber and save persistently in DB
-    const langCode = message.from?.language_code || 'ru';
-    const detectedLang: SupportedLang = langCode.startsWith('uz')
-      ? 'uz'
+    const langCode = message.from?.language_code || 'uz';
+    const detectedLang: SupportedLang = langCode.startsWith('ru')
+      ? 'ru'
       : langCode.startsWith('en')
         ? 'en'
-        : 'ru';
+        : 'uz';
 
     if (!this.userLanguages.has(chatId)) {
       this.userLanguages.set(chatId, detectedLang);
@@ -1226,7 +1226,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   }
 
   private getUserLang(chatId: number): SupportedLang {
-    return this.userLanguages.get(chatId) || 'ru';
+    return this.userLanguages.get(chatId) || 'uz';
   }
 
   // ─── Broadcast Notification to All Active Users ───────────
@@ -1548,10 +1548,13 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     this.chatInputMode.delete(chatId);
     const user = await this.findUserByChatId(chatId);
     if (!user) {
-      await this.sendDirectNotification(
-        chatId,
-        '⚠️ Сначала откройте CaloFit App один раз, чтобы привязать ваш профиль.',
-      );
+      const notLinked =
+        lang === 'ru'
+          ? '⚠️ Сначала откройте CaloFit App один раз, чтобы привязать ваш профиль.'
+          : lang === 'en'
+            ? '⚠️ Please open CaloFit App once to link your profile.'
+            : '⚠️ Profilingizni ulash uchun avval CaloFit ilovasini bir marta oching.';
+      await this.sendDirectNotification(chatId, notLinked);
       return;
     }
 
@@ -1593,10 +1596,13 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
 
     const user = await this.findUserByChatId(chatId);
     if (!user) {
-      await this.sendDirectNotification(
-        chatId,
-        '⚠️ Сначала откройте CaloFit App один раз, чтобы привязать ваш дневник.',
-      );
+      const notLinked =
+        lang === 'ru'
+          ? '⚠️ Сначала откройте CaloFit App один раз, чтобы привязать ваш дневник.'
+          : lang === 'en'
+            ? '⚠️ Please open CaloFit App once to link your diary.'
+            : '⚠️ Kundaligingizni ulash uchun avval CaloFit ilovasini bir marta oching.';
+      await this.sendDirectNotification(chatId, notLinked);
       return;
     }
 

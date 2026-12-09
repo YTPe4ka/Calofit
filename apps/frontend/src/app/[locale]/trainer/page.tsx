@@ -184,17 +184,18 @@ function getTrainerText(locale: string) {
       ate: 'Kiritdi',
       notEaten: 'Kiritmadi',
       filterAll: 'Barchasi',
-      filterNone: '🔴 Bugun kiritmagan',
+      filterNone: '🔴 Bugun ovqat kiritmagan',
       filterOnTrack: '🟢 Me’yorda',
-      filterOver: '🟠 Oshib ketgan',
-      filterStar: '⭐ Zo‘r natija',
-      filterMotivate: '⚠️ Motivatsiya kerak',
-      badgeStar: '⭐ Zo‘r!',
-      badgeLateNight: '🌙 Kechasi yeydi',
-      badgeJunk: '🍦 Shirinlik/Fastfud',
-      badgeOverStreak: '⚠️ Ko‘p oshib ketdi',
+      filterOver: '🟠 Me’yordan oshgan',
+      filterStar: '⭐ Barakalla!',
+      filterMotivate: '⚠️ Qo‘llab-quvvatlash kerak',
+      badgeStar: '⭐ Barakalla!',
+      badgeLateNight: '🌙 Kechasi ovqatlanadi',
+      badgeJunk: '🍦 Shirinlik / Fastfud',
+      badgeOverStreak: '⚠️ Ketma-ket me’yordan oshdi',
       praiseBtn: 'Maqtash',
       praiseSent: 'Maqtov Telegramga yuborildi:',
+      tgLinkBtn: 'Telegram bot havolasi',
       searchPlaceholder: 'Ism, @username bo‘yicha qidirish...',
       emptyClients: 'Hozircha ulangan ishtirokchilar yo‘q',
       emptyFilter: 'Filtr bo‘yicha hech kim topilmadi',
@@ -301,6 +302,7 @@ function getTrainerText(locale: string) {
       badgeOverStreak: '⚠️ Over limit streak',
       praiseBtn: 'Praise',
       praiseSent: 'Praise sent via Telegram to',
+      tgLinkBtn: 'Telegram Bot Link',
       searchPlaceholder: 'Search by name, @username...',
       emptyClients: 'No connected clients yet',
       emptyFilter: 'No clients match this filter',
@@ -407,6 +409,7 @@ function getTrainerText(locale: string) {
     badgeOverStreak: '⚠️ Частый перебор',
     praiseBtn: 'Похвалить',
     praiseSent: 'Похвала отправлена в Telegram:',
+    tgLinkBtn: 'Telegram ссылка',
     searchPlaceholder: 'Поиск по имени, @username...',
     emptyClients: 'Пока нет подключённых участниц',
     emptyFilter: 'Никого не найдено по фильтру',
@@ -479,7 +482,7 @@ function getTrainerText(locale: string) {
 export default function TrainerPage() {
   const { user, isLoading: authLoading } = useAuth();
   const params = useParams();
-  const locale = (params?.locale as string) || 'ru';
+  const locale = (params?.locale as string) || 'uz';
   const tr = getTrainerText(locale);
 
   const [trainer, setTrainer] = useState<TrainerProfile | null>(null);
@@ -1292,7 +1295,7 @@ export default function TrainerPage() {
               className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
             >
               <MessageCircle size={14} />
-              Telegram Bot Link
+              {tr.tgLinkBtn}
             </button>
           </div>
         </div>
