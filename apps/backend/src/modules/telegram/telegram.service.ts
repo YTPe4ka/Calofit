@@ -20,97 +20,185 @@ type SupportedLang = 'uz' | 'ru' | 'en';
 // ─── Multi-Language Phrase Banks ────────────────────────────
 
 const MORNING_PHRASES: Record<SupportedLang, string[]> = {
-  ru: [
-    'Доброе утро! ☀️ Как спалось? Пора заправить организм энергией! Что у тебя сегодня вкусненького на завтрак? Загружай фото или загляни в CaloFit! 🍳',
-    'С добрым утром, чемчик! 🌅 Завтрак — главный источник бодрости. Чем сегодня порадовал свой организм? Отправляй фото — я всё рассчитаю! 🥞',
-    'Привет-привет! ☕ Утренний заряд энергии — залог успешного дня. Поделись, чем позавтракал? 🥪',
-    'Доброе утречко! 🍳 Завтрак — это основа дня! Поделись фоточкой тарелочки, а я посчитаю калории и подкажу полезность! 🥑',
-    'Утро доброе! 🥐 Чашка кофе и сбалансированный завтрак — и день удался! Что у тебя сегодня на столе?',
-  ],
   uz: [
-    "Xayrli tong! ☀️ Uyqungiz qanday bo'ldi? Kunni energiya bilan boshlaymiz! Nonushtaga nima edingiz? Rasm yuboring yoki CaloFit-ga kiring! 🍳",
-    "Xayrli tong! 🌅 Nonushta — kun bo'yi tetiklik manbai. Bugun nimalar bilan tanovul qildingiz? Rasmini yuboring, hisoblab beraman! 🥞",
-    'Salom-salom! ☕ Ertalabki ovqatlanish — muvaffaqiyatli kun kaliti. Nonushtangiz rasmini yuborasizmi? 🥪',
-    'Ertalabki salom! 🍳 Nonushtaga nima tanovul qildingiz? Likopcha rasmini yuboring, barcha kaloriyalarni hisoblaymiz! 🥑',
+    'Xayrli tong! ☀️ Kunni bir stakan iliq suv va foydali nonushta bilan boshlang. Nima yedingiz? Rasmini yuboring, kaloriyasini hisoblab beraman! 🍳',
+    'Assalomu alaykum! 🌅 Ertalabki nonushta — kun bo‘yi kuch va yaxshi kayfiyat manbai. Bugun likopchangizda nima bor? 🥑',
+    'Tong muborak! ☕ Oqsilga boy nonushta kun davomida shirinlikka bo‘lgan ishtahani kamaytiradi. Nonushtangizni belgilab qo‘ying! 🥞',
+    'Yangi kun — yangi natija! ✨ Kichik qadamlar katta o‘zgarishlarga olib keladi. Bugungi nonushtani CaloFit-ga kiriting! 📸',
+    'Xayrli tong! 🥣 Suli bo‘tqasi, tuxum yoki tvorog — tanangizga energiya bering. Taom rasmini tashlang, 3 soniyada tahlil qilaman!',
+    'Salom! 🌞 Bugun o‘zingizga g‘amxo‘rlik qilishni unutmang. Nonushta qilib bo‘lgan bo‘lsangiz, rasm yoki matn yuboring! 🥪',
+    'Ertalabki quvvat! 💪 To‘yimli nonushta kechqurun ortiqcha ovqatlanishning oldini oladi. Bugungi menyuingiz qanday?',
+    'Xayrli tong! 🌿 Har bir sog‘lom tong — maqsadingiz sari bir qadam. Nonushtangizni qayd etib qo‘yaylikmi? 😊',
+    'Tonggi salom! 🍳 Kechagi natijangiz zo‘r bo‘ldi, bugun ham davom etamiz! Nonushtadan rasm kutyapman 📸',
+    'Boshladik! 🚀 Bugun suv ichishni va nonushtani vaqtida qilishni unutmang. CaloFit har doim yoningizda 💚',
+  ],
+  ru: [
+    'Доброе утро! ☀️ Начни день со стакана воды и вкусного завтрака. Что сегодня на тарелке? Присылай фото — всё посчитаю! 🍳',
+    'С добрым утром! 🌅 Завтрак запускает обмен веществ и даёт энергию на весь день. Чем порадовала себя сегодня? 🥑',
+    'Утренний привет! ☕ Белковый завтрак помогает не срываться на сладкое днём. Зафиксируй свой завтрак в CaloFit! 🥞',
+    'Новый день — новый шаг к цели! ✨ Даже маленькие привычки дают большой результат. Покажи свой завтрак 📸',
+    'Доброе утречко! 🥣 Яйца, каша или творог — выбери то, что даст силы. Отправь фото или напиши текстом! 🥪',
+    'Привет! 🌞 Забота о себе начинается с утра. Если уже позавтракала — загляни в дневник, это займёт 5 секунд 💚',
+    'Бодрого утра! 💪 Сытный и сбалансированный завтрак защищает от переедания вечером. Что у тебя сегодня вкусного?',
+    'Доброе утро! 🌿 Каждое осознанное утро приближает тебя к фигуре мечты. Не забудь записать первый приём пищи 😊',
+    'Свежего утра! 🥐 Не пропускай завтрак — организму нужно топливо. Жду фото твоей тарелки!',
+    'Отличного старта дня! 🚀 Выпей воды и отметь завтрак в CaloFit — пусть серия дней без пропусков растёт 🔥',
   ],
   en: [
-    'Good morning! ☀️ How did you sleep? Time to fuel up for the day! What did you have for breakfast? Send a photo or open CaloFit! 🍳',
-    "Good morning! 🌅 Breakfast is key for energy. What's on your plate today? Send a photo and I will analyze it! 🥞",
-    'Morning! ☕ A healthy breakfast sets the tone for a productive day. What delicious meal did you start with today? 🥪',
+    'Good morning! ☀️ Start your day with a glass of water and a nourishing breakfast. Snap a photo and I’ll log it in seconds! 🍳',
+    'Rise and shine! 🌅 A balanced breakfast fuels your metabolism and keeps cravings away. What’s on your plate today? 🥑',
+    'Morning! ☕ Protein in the morning helps keep energy steady all day. Don’t forget to log your breakfast! 🥞',
+    'New day, fresh progress! ✨ Small daily habits create big transformations. Share your breakfast photo 📸',
+    'Good morning! 🥣 Eggs, oats, or yogurt — give your body quality fuel today. Send a photo or type your meal! 🥪',
+    'Hello! 🌞 Self-care starts this morning. Already had breakfast? Log it in 5 seconds to keep your streak alive 🔥',
+    'Happy morning! 💪 A solid breakfast prevents late-night cravings. What delicious meal did you start with?',
+    'Good morning! 🌿 Every mindful meal brings you closer to your goal. Ready to log breakfast? 😊',
+    'Fresh start! 🥐 Don’t skip morning fuel — your body will thank you later. Waiting for your plate photo!',
+    'Have an amazing day! 🚀 Drink some water and log your first meal in CaloFit 💚',
   ],
 };
 
 const LUNCH_PHRASES: Record<SupportedLang, string[]> = {
-  ru: [
-    'Привет! Время обеденного перерыва 🥗 Чем порадуешь свой организм? Сделай фото блюда — я всё посчитаю! 📸',
-    'Обед — время восполнить силы! 🍲 Что аппетитного на тарелке? Загружай фото в CaloFit!',
-    'Эй, пупс, не забудь пообедать! 🍕 Организму нужны белки и углеводы. Что вкусненького у тебя сегодня?',
-    'Середина дня — самое время подкрепиться! 🥗 Поделись своим обедом — и я сразу рассчитаю макронутриенты! 🥑',
-    'Приятного аппетита! 🍜 Показывай свой обед, проверим баланс белков, жиров и углеводов!',
-  ],
   uz: [
-    "Salom! Tushlik vaqti bo'ldi 🥗 Organizmingiz uchun nima tanovul qilasiz? Taom rasmini yuboring, kkal hisoblaymiz! 📸",
-    "Tushlik — kuch yig'ish vaqti! 🍲 Likopchangizda nima bor? CaloFit-ga yuklang!",
-    'Tushlik qilishni unutmang! 🍕 Oqsillar va uglevodlar juda muhim. Bugun nima yeyapsiz?',
-    "Kun o'rtasi — quvvat yig'ish vaqti! 🥗 Tushlik rasmini yuboring, makronutrientlarni hisoblaymiz! 🥑",
+    'Tushlik vaqti bo‘ldi! 🥗 Likopchangizda oqsil va sabzavotlar bo‘lishiga e’tibor bering. Rasm yuboring, hisoblab beraman! 📸',
+    'Salom! 🍲 Kun o‘rtasida quvvatni tiklash vaqti. Bugun tushlikka nima tanovul qilyapsiz? 🥑',
+    'Yoqimli ishtaha! 🍜 Tushlikni vaqtida qilish kechki ochlikni kamaytiradi. Taomingizni belgilab qo‘ying!',
+    'Tushlik tanaffusi! ☀️ O‘zingizga 1 daqiqa ajrating va taom rasmini yuklang — kunlik balansingizni ko‘rib olasiz 📊',
+    'Kunning eng muhim taomi — tushlik! 🍗 Go‘sht, baliq yoki dukkaklilar bilan sabzavotlar ajoyib tanlov. Nima yedingiz?',
+    'Salom! 🥗 Tushlikdan oldin bir stakan suv ichishni unutmang. Taomingiz rasmini kutyapman! 💧',
+    'Quvvat yig‘amiz! 💪 Balansli tushlik kunning ikkinchi yarmida charchoqni yo‘qotadi. Kundalikka qo‘shing!',
+    'Yoqimli ishtaha! 🍛 Qancha kkal qolganini bilish uchun tushligingizni rasmga oling yoki matn yozing ✨',
+    'Tushlik vaqti! 🥦 Har bir kiritilgan taom — o‘zingizga bo‘lgan e’tibor belgisi. Davom eting! 💚',
+    'Kun o‘rtasi muborak! 🌞 Bugun tushlikda nima bor? Keling, BJU balansini birga tekshiramiz!',
+  ],
+  ru: [
+    'Время обеда! 🥗 Постарайся добавить к основному блюду свежие овощи и белок. Присылай фото — посчитаю за 3 секунды! 📸',
+    'Привет! 🍲 Пора восполнить энергию в середине дня. Что сегодня аппетитного на обед? 🥑',
+    'Приятного аппетита! 🍜 Сытный обед помогает не переедать вечером. Не забудь отметить блюдо в дневнике!',
+    'Обеденный перерыв! ☀️ Сделай фото тарелки — посмотрим, сколько калорий и белка уже набрано 📊',
+    'Обед — главная опора дня! 🍗 Курица, рыба или крупа с овощами дадут энергию без тяжести. Что выбрала сегодня?',
+    'Привет! 🥗 Маленький совет: выпей стакан воды за 15 минут до обеда. Жду фото твоей тарелочки! 💧',
+    'Время подкрепиться! 💪 Сбалансированный обед спасает от вечерней усталости. Запиши приём пищи в CaloFit!',
+    'Приятного аппетита! 🍛 Хочешь узнать, сколько ккал осталось до ужина? Отправь фото или напиши, что съела ✨',
+    'Обед по расписанию! 🥦 Каждый записанный приём пищи — это забота о себе и шаг к цели 💚',
+    'Середина дня! 🌞 Покажи свой обед — проверим баланс белков, жиров и углеводов!',
   ],
   en: [
-    "Hello! It's lunch time 🥗 What are you feeding your body today? Take a photo and I will calculate the calories! 📸",
-    'Lunch time! 🍲 What yummy food is on your plate? Upload a photo to CaloFit!',
-    "Hey there! Don't forget to have lunch. Your body needs protein and healthy carbs. What are you having today?",
+    'Lunch time! 🥗 Aim for plenty of protein and colorful veggies on your plate. Snap a photo to log it! 📸',
+    'Hey! 🍲 Time to recharge mid-day. What delicious lunch are you having today? 🥑',
+    'Bon appétit! 🍜 A proper lunch keeps evening cravings away. Log your meal to stay on track!',
+    'Lunch break! ☀️ Take 5 seconds to snap your plate and check your daily calorie balance 📊',
+    'Fuel up! 🍗 Lean protein + complex carbs + greens is a winning combo. What’s on your menu today?',
+    'Quick tip! 🥗 Drink a glass of water before lunch for better digestion. Waiting for your photo! 💧',
+    'Mid-day check-in! 💪 A balanced lunch powers your afternoon. Add it to your CaloFit diary!',
+    'Enjoy your meal! 🍛 Want to see how many calories you have left for dinner? Send a photo or text ✨',
+    'Time to eat! 🥦 Every logged meal is an act of self-care. Keep your streak going! 💚',
+    'Lunch o’clock! 🌞 Share your plate and let’s check your protein, fat, and carb balance!',
   ],
 };
 
 const DINNER_PHRASES: Record<SupportedLang, string[]> = {
-  ru: [
-    'Добрый вечер! 🌙 Как прошёл день? Пора порадовать себя лёгким и вкусным ужином! Что у тебя сегодня? 🍽️',
-    'Время ужина! 🐟 Легкий ужин — залог отличного и глубокого сна. Отправь фото тарелочки!',
-    'Вечерний привет! 🥗 Зафиксируй свой ужин, чтобы посмотреть, сколько калорий осталось на сегодня!',
-    'Добрый вечерок! 🌙 Чем ужинаешь сегодня? Показывай тарелку, чтобы дневник питания был полным! 🥗',
-    'Ужин — время расслабиться и вкусно поесть 🍲 Сделай быстрый снимок — ИИ всё проанализирует!',
-  ],
   uz: [
-    "Xayrli kech! 🌙 Kuningiz qanday o'tdi? Yengil va mazali kechki ovqat vaqti keldi! 🍽️",
-    'Kechki ovqat vaqti! 🐟 Yengil ovqatlanish — tinch va chuqur uyqu garovi! Rasm yuboring!',
-    "Kechki salom! 🥗 Bugungi ovqatlaringizni tekshirib, kkal me'yorini ko'rib oling!",
+    'Xayrli kech! 🌙 Kechki ovqat yengil va oqsilga boy bo‘lsa, uyqu ham tinch bo‘ladi. Bugun nima tayyorladingiz? 🍽️',
+    'Kechki ovqat vaqti! 🐟 Baliq, tovuq yoki sabzavotli salat — kechga eng yaxshi tanlov. Rasm yuboring!',
+    'Kechki salom! 🥗 Kunning oxirgi taomini ham kundalikka kiriting, shunda bugungi natijangiz to‘liq bo‘ladi ✨',
+    'Yengil kechki ovqat! 🌿 Uxlashdan 2-3 soat oldin ovqatlanish ertangi yengillik garovidir. Nima yedingiz?',
+    'Xayrli kech! 🍲 Bugun juda yaxshi harakat qildingiz! Kechki ovqatni belgilab, kunni chiroyli yakunlaylik 💚',
+    'Kechki ovqat! 🥑 Tushlikdan keyin qolgan kaloriyangizga qarab porsiyani tanlang. CaloFit sizga yordam beradi!',
+    'Salom! 🌙 Kechasi och qolmaslik uchun kechki ovqatga biroz oqsil va ko‘kat qo‘shing. Rasmini tashlang 📸',
+    'Kechki tanaffus! ✨ Bugungi kun qanday o‘tdi? Kechki ovqatingizni yozib qo‘ying, treneringiz ham xursand bo‘ladi 😊',
+    'Kechki ovqat vaqti! 🥗 Shoshilmasdan, mazza qilib ovqatlaning va natijani saqlang!',
+    'Kun yakuniga yaqin! 🌟 Kechki ovqatni kiritib, bugungi kaloriya balansingizni tekshirib oling 📊',
+  ],
+  ru: [
+    'Добрый вечер! 🌙 Лёгкий и белковый ужин — залог отличного сна и лёгкости утром. Что у тебя сегодня? 🍽️',
+    'Время ужина! 🐟 Рыба, птица или тёплый салат — идеальный вариант для вечера. Присылай фото!',
+    'Вечерний привет! 🥗 Зафиксируй ужин, чтобы дневник за сегодня был полным и точным ✨',
+    'Лёгкого ужина! 🌿 Постарайся поужинать за 2–3 часа до сна — организм скажет спасибо. Что на тарелке?',
+    'Добрый вечер! 🍲 Ты молодец, что следишь за питанием! Отметь ужин и посмотри свой итог дня 💚',
+    'Пора ужинать! 🥑 Загляни в баланс дня, чтобы понять, какая порция подойдёт лучше всего!',
+    'Привет! 🌙 Чтобы не тянуло к холодильнику ночью, добавь в ужин белок и овощи. Жду фото 📸',
+    'Уютного вечера! ✨ Запиши свой ужин в CaloFit — и пусть серия дней без пропусков продолжается 🔥',
+    'Время для ужина! 🥗 Ешь не спеша и с удовольствием — осознанность творит чудеса!',
+    'День подходит к концу 🌟 Отметь последний приём пищи и отдыхай с лёгкостью 📊',
   ],
   en: [
-    'Good evening! 🌙 How was your day? Time for a light and healthy dinner! What are you having? 🍽️',
-    'Dinner time! 🐟 A light dinner guarantees great sleep. Share a picture of your dish!',
-    'Evening check-in! 🥗 Log your dinner to see how many calories you have left for today!',
+    'Good evening! 🌙 A light, protein-rich dinner helps you sleep better and wake up refreshed. What’s for dinner? 🍽️',
+    'Dinner time! 🐟 Fish, chicken, or a fresh salad is a great evening choice. Share a photo!',
+    'Evening check-in! 🥗 Log your dinner to complete today’s food diary ✨',
+    'Light dinner tip! 🌿 Eating 2–3 hours before bed keeps digestion smooth. What are you having?',
+    'Good evening! 🍲 You’re doing great today! Log your dinner and check your daily progress 💚',
+    'Time for dinner! 🥑 Check your remaining calories first to pick the perfect portion!',
+    'Hey! 🌙 Adding protein and veggies to dinner prevents late-night snacking. Snap your plate 📸',
+    'Cozy evening! ✨ Log your dinner in CaloFit and keep your daily streak going 🔥',
+    'Dinner o’clock! 🥗 Eat slowly, enjoy every bite, and log your meal!',
+    'Wrapping up the day 🌟 Record your final meal and check your balance 📊',
   ],
 };
 
 const SNACK_PHRASES: Record<SupportedLang, string[]> = {
-  ru: [
-    'Эй, пупс, самое время для полезного перекуса! 🍎 Орешки, яблоко или протеиновый батончик — и энергия на высоте!',
-    'Время лёгкого полдника! 🥜 Не забывай подпитывать организм полезными калориями. Сделай фото перекуса!',
-    'Чувствуешь лёгкий голод? 🥑 Самое время перекусить и выпить стакан чистой воды!',
-  ],
   uz: [
-    "Foydali tamaddi vaqti keldi! 🍎 Yong'oq, meva yoki yogurt — kunlik quvvat uchun ajoyib tanlov!",
-    "Biroz tamaddi qilib olish vaqti! 🥜 Yengil taom rasmini yuklang va kaloriyasini tekshiring!",
+    'Yengil tamaddi vaqti! 🍎 Bir hovuch yong‘oq, olma yoki yogurt — shirinlik o‘rniga ajoyib tanlov!',
+    'Suv ichishni unutmadingizmi? 💧 Ba’zan chanqoqni ochlik bilan adashtiramiz. Bir stakan suv iching va yengil tamaddi qiling!',
+    'Foydali perekus! 🥜 Kichik tamaddilarni ham yozib borish natijani tezlashtiradi. Nima tanovul qildingiz? 📸',
+    'Kunning ikkinchi yarmi! 🥑 Energiya pasaysa, meva yoki kefir ichib oling — foydali va yengil!',
+    'Tamaddi vaqti! 🍓 Shirinlik xohlasangiz, rezavor meva yoki qora shokoladning bir bo‘lagini tanlang ✨',
+    'Salom! 🍏 Har bir mayda tamaddi ham hisobda — uni yozib qo‘ying va kechki ochlikdan saqlaning 💚',
+    'Quvvat tanaffusi! 🌰 Perekus qilgan bo‘lsangiz, rasm yoki matn yuboring — darrov hisoblayman!',
+    'Kichik eslatma: 💧 1 stakan suv + foydali tamaddi = kechki ovqatgacha yaxshi kayfiyat 😊',
+  ],
+  ru: [
+    'Время полезного перекуса! 🍎 Горсть орехов, яблоко или греческий йогурт дадут энергию без лишнего сахара!',
+    'Не забыла выпить воды? 💧 Иногда жажда маскируется под голод. Выпей стакан воды и выбери лёгкий перекус!',
+    'Полезный полдник! 🥜 Даже маленькие перекусы важно учитывать — они помогают не переесть за ужином 📸',
+    'Перерыв на энергию! 🥑 Если захотелось перекусить — фрукт, кефир или горсть ягод будут идеальны!',
+    'Время перекуса! 🍓 Хочется сладкого? Попробуй ягоды или пару долек тёмного шоколада ✨',
+    'Привет! 🍏 Лёгкий перекус сейчас спасёт от сильного голода вечером. Отметь его в CaloFit 💚',
+    'Минутка заботы о себе! 🌰 Если уже перекусила — отправь фото или напиши текстом, я всё посчитаю!',
+    'Напоминание: 💧 Стакан чистой воды + полезный перекус = отличный тонус до ужина 😊',
   ],
   en: [
-    'Time for a healthy snack! 🍎 Grab some nuts, fruit, or yogurt to keep your energy up!',
-    'Snack time! 🥑 Remember to stay hydrated and log your bites in CaloFit!',
+    'Healthy snack time! 🍎 A handful of nuts, an apple, or Greek yogurt keeps your energy steady!',
+    'Did you drink water? 💧 Thirst often disguises itself as hunger. Have a glass of water and a light snack!',
+    'Afternoon snack! 🥜 Logging even small bites keeps your diary accurate and prevents dinner overeating 📸',
+    'Energy boost! 🥑 Feeling hungry? Fruit, kefir, or berries are light and nutritious choices!',
+    'Snack break! 🍓 Craving sweets? Try fresh berries or a small square of dark chocolate ✨',
+    'Hey! 🍏 A smart snack now saves you from heavy cravings tonight. Log it in CaloFit 💚',
+    'Quick check-in! 🌰 Already had a snack? Send a photo or text and I’ll log it right away!',
+    'Friendly reminder: 💧 A glass of water + a smart snack keeps you glowing until dinner 😊',
   ],
 };
 
-
 const EVENING_SUMMARY_PHRASES: Record<SupportedLang, string[]> = {
-  ru: [
-    'Отличный день! 🏆 Давай посмотрим твои успехи в CaloFit. Нажми кнопку ниже и проверь свои калории за сегодня! 📊',
-    'Добрый вечерок! 🌙 Загляни в дневник CaloFit, чтобы подвести итоги дня и посмотреть норму калорий! 📈',
-    'День подходит к концу 🌠 Проверь свой баланс калорий и отдыхай с чистой совестью! ✨',
-  ],
   uz: [
-    "Ajoyib kun! 🏆 CaloFit-dagi natijalaringizni ko'ramiz. Pastdagi tugmani bosing va bugungi kaloriyalaringizni tekshiring! 📊",
-    'Kechki salom! 🌙 CaloFit kundaligingizga kiring va bugungi sarflangan kkal-ni tekshiring! 📈',
+    'Ajoyib kun! 🏆 Bugungi natijalaringizni ko‘rib chiqing — har bir kun sizni maqsadingizga yaqinlashtirmoqda 📊',
+    'Xayrli kech! 🌙 CaloFit kundaligingizga kiring va bugun qancha kaloriya va oqsil olganingizni tekshiring 📈',
+    'Kun yakuni! ✨ Bugun o‘zingiz uchun qilgan mehnatingiz bilan faxrlaning. Balansni tekshirib, yaxshi dam oling 💚',
+    'Natijalarni sarhisob qilamiz! 🔥 Bugungi ovqatlaringiz hammasi kiritildimi? Tekshirib qo‘ying 👇',
+    'Tinch tun! 🌠 Ertaga yana yangi kuch bilan davom etamiz. Bugungi kun hisobotingiz tayyor 📊',
+    'Barakalla! 👏 Har kuni kundalik yuritish — eng katta intizom. Bugungi balansingizni ko‘ring 💚',
+    'Kechki eslatma! 🌟 Agar bugun hali ovqat kiritmagan bo‘lsangiz, hozir 1 daqiqada belgilab qo‘yishingiz mumkin!',
+    'Ajoyib harakat! 💪 Bugungi kun yakunini ko‘rib, ertangi rejani tuzib oling ✨',
+  ],
+  ru: [
+    'Отличный день! 🏆 Загляни в CaloFit, чтобы посмотреть свой баланс калорий и БЖУ за сегодня 📊',
+    'Добрый вечер! 🌙 Подведём итоги дня — проверь, как прошёл твой рацион сегодня 📈',
+    'Итоги дня! ✨ Похвали себя за каждый осознанный выбор сегодня. Проверь дневник и отдыхай 💚',
+    'Время подвести черту! 🔥 Все ли приёмы пищи за сегодня записаны? Проверь за 1 клик 👇',
+    'Спокойного вечера! 🌠 Завтра новый день и новые победы, а сегодня проверь свой отчёт 📊',
+    'Ты молодец! 👏 Регулярность важнее идеальности. Посмотри свой прогресс за сегодня 💚',
+    'Вечернее напоминание! 🌟 Если забыла записать что-то за день — самое время добавить, чтобы серия не прервалась!',
+    'Отличная работа! 💪 Посмотри итог дня в CaloFit и настройся на классное завтра ✨',
   ],
   en: [
-    "Great day! 🏆 Let's review your progress in CaloFit. Click the button below to check your daily calories! 📊",
-    'Evening review! 🌙 Open CaloFit diary to check your calorie balance for today! 📈',
+    'Great day! 🏆 Open CaloFit to review today’s calorie and macro balance 📊',
+    'Good evening! 🌙 Let’s wrap up the day — check how your nutrition looked today 📈',
+    'Daily wrap-up! ✨ Be proud of every healthy choice you made today. Check your diary and rest well 💚',
+    'Time to review! 🔥 Did you log all your meals today? Take a quick look 👇',
+    'Peaceful evening! 🌠 Tomorrow brings fresh energy — check today’s summary before bed 📊',
+    'Way to go! 👏 Consistency beats perfection. Check your progress for today 💚',
+    'Evening nudge! 🌟 Forgot to log a meal today? Add it now to keep your streak alive!',
+    'Awesome effort! 💪 Review today’s summary in CaloFit and get ready for a great tomorrow ✨',
   ],
 };
 
@@ -1212,7 +1300,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         break;
     }
 
-    const phrases = phrasesMap[lang] || phrasesMap.ru;
+    const phrases = phrasesMap[lang] || phrasesMap.uz;
     const key = `${chatId}_${category}`;
     const lastIdx = this.lastPhraseIndices[key] ?? -1;
 
@@ -1237,11 +1325,27 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       `Broadcasting ${category} reminder to ${this.activeChatIds.size} subscribers...`,
     );
 
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
     for (const chatId of Array.from(this.activeChatIds)) {
       if (this.mutedChatIds.has(chatId)) {
         continue;
       }
       try {
+        // Anti-spam: skip meal reminder if user already logged a meal in the last 2 hours
+        if (category !== 'summary') {
+          const user = await this.findUserByChatId(chatId);
+          if (user) {
+            const recentMeal = await this.prisma.mealLog.findFirst({
+              where: { userId: user.id, loggedAt: { gte: twoHoursAgo } },
+              select: { id: true },
+            });
+            if (recentMeal) {
+              continue;
+            }
+          }
+        }
+
         const text = this.getRandomPhrase(chatId, category);
         await this.sendCustomMessage(chatId, text);
       } catch (err: any) {
