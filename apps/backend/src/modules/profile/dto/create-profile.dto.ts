@@ -44,6 +44,13 @@ export class CreateProfileDto {
   })
   goal: Goal;
 
+  @ApiPropertyOptional({ example: 60.0, minimum: 25, maximum: 350 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(25)
+  @Max(350)
+  targetWeightKg?: number;
+
   @ApiPropertyOptional({ example: 2000 })
   @IsOptional()
   @IsNumber()

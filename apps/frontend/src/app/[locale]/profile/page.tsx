@@ -20,6 +20,7 @@ interface ProfileData {
   gender: 'MALE' | 'FEMALE';
   heightCm: number;
   weightKg: number;
+  targetWeightKg?: number | null;
   goal: 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_WEIGHT';
   dailyCalorieGoal: number;
 }
@@ -50,6 +51,7 @@ export default function ProfilePage() {
     gender: 'MALE',
     heightCm: 170,
     weightKg: 70,
+    targetWeightKg: null,
     goal: 'MAINTAIN',
     dailyCalorieGoal: 2000,
   });
@@ -68,6 +70,7 @@ export default function ProfilePage() {
             gender: data.gender || 'MALE',
             heightCm: Number(data.heightCm) || 170,
             weightKg: Number(data.weightKg) || 70,
+            targetWeightKg: data.targetWeightKg ? Number(data.targetWeightKg) : null,
             goal: data.goal || 'MAINTAIN',
             dailyCalorieGoal: Number(data.dailyCalorieGoal) || 2000,
           });
@@ -522,6 +525,33 @@ export default function ProfilePage() {
                     ))}
                   </div>
                 </div>
+
+                {/* Target Weight */}
+                <div className="md:col-span-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-gray-200/60 dark:border-slate-800 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">
+                      🎯 {locale === 'ru' ? 'Целевой вес (кг)' : locale === 'en' ? 'Target Weight (kg)' : 'Maqsadli vazn (kg)'}
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      {locale === 'ru' ? 'Для отслеживания прогресса до цели' : locale === 'en' ? 'Track your goal progress' : 'Maqsadgacha bo‘lgan natijani kuzatish uchun'}
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    min={30}
+                    max={300}
+                    step={0.1}
+                    placeholder="60"
+                    value={form.targetWeightKg ?? ''}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        targetWeightKg: e.target.value ? Number(e.target.value) : null,
+                      }))
+                    }
+                    className="w-24 px-3 py-2 rounded-xl text-center font-extrabold text-sm border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400"
+                  />
+                </div>
               </div>
 
               {/* Submit Button */}
@@ -724,6 +754,27 @@ export default function ProfilePage() {
                       </div>
                     </button>
                   ))}
+
+                  <div className="p-3.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-gray-700 dark:text-slate-300">
+                      🎯 {locale === 'ru' ? 'Целевой вес (необяз.)' : locale === 'en' ? 'Target weight (optional)' : 'Maqsadli vazn (ixtiyoriy)'}
+                    </span>
+                    <input
+                      type="number"
+                      min={30}
+                      max={300}
+                      step={0.5}
+                      placeholder={locale === 'ru' ? 'Напр. 60' : '60'}
+                      value={form.targetWeightKg ?? ''}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          targetWeightKg: e.target.value ? Number(e.target.value) : null,
+                        }))
+                      }
+                      className="w-24 px-2.5 py-1.5 rounded-lg text-center font-bold text-sm border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-gray-900 dark:text-white"
+                    />
+                  </div>
                 </div>
               )}
 

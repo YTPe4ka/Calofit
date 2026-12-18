@@ -8,6 +8,8 @@ import {
 import { Cron } from '@nestjs/schedule';
 import { format, subDays } from 'date-fns';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ChatService } from '../chat/chat.service';
+import { StorageService } from '../storage/storage.service';
 import { TelegramService } from '../telegram/telegram.service';
 
 const JUNK_KEYWORDS = [
@@ -24,6 +26,8 @@ export class TrainerService {
   constructor(
     private prisma: PrismaService,
     private telegramService: TelegramService,
+    private storageService: StorageService,
+    private chatService: ChatService,
   ) {}
 
   private analyzeBehavior(
@@ -351,6 +355,7 @@ export class TrainerService {
             gender: true,
             heightCm: true,
             weightKg: true,
+            targetWeightKg: true,
             goal: true,
             dailyCalorieGoal: true,
           },
@@ -443,6 +448,9 @@ export class TrainerService {
         heightCm: client.profile?.heightCm ?? null,
         currentWeightKg,
         startWeightKg,
+        targetWeightKg: client.profile?.targetWeightKg
+          ? Number(client.profile.targetWeightKg)
+          : null,
         weightDelta,
         streakDays,
         behavior,
@@ -507,7 +515,7 @@ export class TrainerService {
       `${format(sevenDaysAgo, 'yyyy-MM-dd')}T00:00:00.000Z`,
     );
 
-    const [weightLogs, recentMeals] = await Promise.all([
+    const [weightLogs, recentMeals, progressPhotos] = await Promise.all([
       this.prisma.weightLog.findMany({
         where: { userId: client.id },
         orderBy: { recordedAt: 'desc' },
@@ -523,6 +531,11 @@ export class TrainerService {
           calories: true,
           loggedAt: true,
         },
+      }),
+      this.prisma.progressPhoto.findMany({
+        where: { userId: client.id },
+        orderBy: { takenAt: 'desc' },
+        take: 20,
       }),
     ]);
 
@@ -557,6 +570,22 @@ export class TrainerService {
       streakDays,
     );
 
+    const signedPhotos = await Promise.all(
+      progressPhotos.map(async (p) => {
+        let imageUrl = '';
+        try {
+          imageUrl = await this.storageService.getSignedUrl(p.storageKey);
+        } catch {}
+        return {
+          id: p.id,
+          imageUrl,
+          weightKg: p.weightKg ? Number(p.weightKg) : null,
+          note: p.note,
+          takenAt: p.takenAt,
+        };
+      }),
+    );
+
     return {
       id: client.id,
       email: client.email,
@@ -572,6 +601,9 @@ export class TrainerService {
         ? {
             ...client.profile,
             weightKg: Number(client.profile.weightKg),
+            targetWeightKg: client.profile.targetWeightKg
+              ? Number(client.profile.targetWeightKg)
+              : null,
           }
         : null,
       weightHistory: weightLogs.map((w) => ({
@@ -580,6 +612,7 @@ export class TrainerService {
         note: w.note,
         recordedAt: w.recordedAt,
       })),
+      progressPhotos: signedPhotos,
       weeklySummary,
     };
   }
@@ -930,6 +963,103 @@ export class TrainerService {
       }
     } catch (err) {
       this.logger.error('Failed to send daily trainer summaries', err);
+    }
+  }
+
+  // ─── Personal Weekly AI Review (On-demand & Sunday Cron) ─
+  async buildWeeklyAiSummaryForUser(userId: string, locale = 'uz') {
+    const sevenDaysAgo = subDays(new Date(), 7);
+    const [profile, meals, weights] = await Promise.all([
+      this.prisma.profile.findUnique({ where: { userId } }),
+      this.prisma.mealLog.findMany({
+        where: { userId, loggedAt: { gte: sevenDaysAgo } },
+        select: { foodName: true, calories: true, protein: true, fat: true, carbs: true, loggedAt: true },
+        orderBy: { loggedAt: 'desc' },
+      }),
+      this.prisma.weightLog.findMany({
+        where: { userId },
+        orderBy: { recordedAt: 'desc' },
+        take: 5,
+      }),
+    ]);
+
+    const daysCount = new Set(meals.map((m) => format(m.loggedAt, 'yyyy-MM-dd'))).size || 1;
+    const totalCal = meals.reduce((s, m) => s + Number(m.calories), 0);
+    const totalP = meals.reduce((s, m) => s + Number(m.protein), 0);
+    const avgCal = Math.round(totalCal / daysCount);
+    const avgP = Math.round(totalP / daysCount);
+    const goalCal = profile?.dailyCalorieGoal ?? 2000;
+    const currentW = profile?.weightKg ? Number(profile.weightKg) : null;
+    const targetW = profile?.targetWeightKg ? Number(profile.targetWeightKg) : null;
+    const prevW = weights.length >= 2 ? Number(weights[1].weightKg) : currentW;
+    const weekDelta =
+      currentW !== null && prevW !== null ? Math.round((currentW - prevW) * 10) / 10 : 0;
+
+    const topFoods = meals.slice(0, 8).map((m) => m.foodName).join(', ') || 'нет записей';
+    const langName = locale === 'ru' ? 'русском' : locale === 'en' ? 'English' : 'узбекском (латиница)';
+
+    const prompt = `Сделай краткий (3-4 предложения), тёплый персональный итог недели по питанию на ${langName} языке.
+Данные участницы:
+- Средний калораж: ${avgCal} ккал/день (цель: ${goalCal} ккал)
+- Средний белок: ${avgP} г/день
+- Приёмов пищи за неделю: ${meals.length} (активных дней: ${daysCount})
+- Текущий вес: ${currentW ?? '—'} кг, изменение: ${weekDelta} кг, цель веса: ${targetW ?? 'не указана'} кг
+- Примеры блюд: ${topFoods}
+Дай 1 похвалу и 2 конкретных совета на следующую неделю.`;
+
+    const review = await this.chatService.getResponse({ message: prompt });
+    return {
+      avgCalories: avgCal,
+      avgProtein: avgP,
+      mealsCount: meals.length,
+      activeDays: daysCount,
+      weekWeightDelta: weekDelta,
+      review,
+    };
+  }
+
+  async generateClientWeeklyAiReview(
+    trainerUserId: string,
+    clientId: string,
+    locale = 'uz',
+    sendToTelegram = false,
+  ) {
+    const { client } = await this.verifyClientOwnership(trainerUserId, clientId);
+    const result = await this.buildWeeklyAiSummaryForUser(client.id, locale);
+
+    let notifiedTelegram = false;
+    if (sendToTelegram && client.telegramChatId) {
+      notifiedTelegram = await this.telegramService.sendDirectNotification(
+        client.telegramChatId,
+        `🧠 <b>Персональный AI-итог недели:</b>\n\n${result.review}`,
+      );
+    }
+
+    return { ...result, notifiedTelegram };
+  }
+
+  // Every Sunday at 20:00 (GMT+5)
+  @Cron('0 15 * * 0')
+  async sendWeeklyAiReviews() {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: { role: 'USER', telegramChatId: { not: null } },
+        select: { id: true, telegramChatId: true },
+      });
+
+      for (const u of users) {
+        if (!u.telegramChatId) continue;
+        try {
+          const res = await this.buildWeeklyAiSummaryForUser(u.id, 'uz');
+          if (res.mealsCount === 0) continue;
+          await this.telegramService.sendDirectNotification(
+            u.telegramChatId,
+            `🧠 <b>Haftalik AI-hisobotingiz:</b>\n\n${res.review}`,
+          );
+        } catch {}
+      }
+    } catch (err) {
+      this.logger.error('Failed to send weekly AI reviews', err);
     }
   }
 }

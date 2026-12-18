@@ -129,4 +129,19 @@ export class TrainerController {
   ) {
     return this.trainerService.praiseClient(userId, clientId);
   }
+
+  @Post('clients/:clientId/weekly-ai')
+  @ApiOperation({ summary: 'Сгенерировать персональный AI-итог недели для участницы' })
+  generateClientWeeklyAiReview(
+    @CurrentUser('id') userId: string,
+    @Param('clientId') clientId: string,
+    @Body() body?: { locale?: string; sendToTelegram?: boolean },
+  ) {
+    return this.trainerService.generateClientWeeklyAiReview(
+      userId,
+      clientId,
+      body?.locale,
+      body?.sendToTelegram,
+    );
+  }
 }

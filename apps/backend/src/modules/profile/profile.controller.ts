@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -62,5 +74,42 @@ export class ProfileController {
       Number(body?.weightKg),
       body?.note,
     );
+  }
+
+  @Get('progress-photos')
+  @ApiOperation({ summary: 'Shaxsiy progress rasmlari (Do / Posle)' })
+  getProgressPhotos(@CurrentUser('id') userId: string) {
+    return this.profileService.getProgressPhotos(userId);
+  }
+
+  @Post('progress-photos')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  @ApiOperation({ summary: 'Progress rasmini yuklash' })
+  uploadProgressPhoto(
+    @CurrentUser('id') userId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body() body: { weightKg?: string; note?: string },
+  ) {
+    const parsedWeight = body?.weightKg ? Number(body.weightKg) : undefined;
+    return this.profileService.uploadProgressPhoto(
+      userId,
+      file,
+      parsedWeight,
+      body?.note,
+    );
+  }
+
+  @Delete('progress-photos/:id')
+  @ApiOperation({ summary: 'Progress rasmini o‘chirish' })
+  deleteProgressPhoto(
+    @CurrentUser('id') userId: string,
+    @Param('id') photoId: string,
+  ) {
+    return this.profileService.deleteProgressPhoto(userId, photoId);
   }
 }

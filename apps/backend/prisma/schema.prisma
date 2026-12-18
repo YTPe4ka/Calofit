@@ -69,9 +69,10 @@ model User {
   profile       Profile?
   refreshTokens RefreshToken[]
   mealAnalyses  MealAnalysis[]
-  mealLogs      MealLog[]
-  weightLogs    WeightLog[]
-  notesWritten  TrainerNote[]  @relation("TrainerNotesWritten")
+  mealLogs       MealLog[]
+  weightLogs     WeightLog[]
+  progressPhotos ProgressPhoto[]
+  notesWritten   TrainerNote[]  @relation("TrainerNotesWritten")
   notesReceived TrainerNote[]  @relation("TrainerNotesReceived")
 
   @@index([verificationToken])
@@ -88,6 +89,7 @@ model Profile {
   gender           Gender
   heightCm         Int      @map("height_cm") @db.SmallInt
   weightKg         Decimal  @map("weight_kg") @db.Decimal(5, 2)
+  targetWeightKg   Decimal? @map("target_weight_kg") @db.Decimal(5, 2)
   goal             Goal
   dailyCalorieGoal Int      @map("daily_calorie_goal") @db.SmallInt
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -215,5 +217,19 @@ model TrainerNote {
 
   @@index([clientId, date])
   @@map("trainer_notes")
+}
+
+model ProgressPhoto {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  storageKey String   @map("storage_key") @db.VarChar(500)
+  weightKg   Decimal? @map("weight_kg") @db.Decimal(5, 2)
+  note       String?  @db.VarChar(255)
+  takenAt    DateTime @default(now()) @map("taken_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, takenAt(sort: Desc)])
+  @@map("progress_photos")
 }
 

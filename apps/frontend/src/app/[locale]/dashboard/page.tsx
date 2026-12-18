@@ -19,6 +19,7 @@ interface ProfileInfo {
   gender?: 'MALE' | 'FEMALE';
   heightCm?: number;
   weightKg?: number;
+  targetWeightKg?: number | null;
   goal?: 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_WEIGHT';
   dailyCalorieGoal: number;
 }
@@ -76,6 +77,8 @@ export default function DashboardPage({ params }: { params: { locale: string } }
   const [streakDays, setStreakDays] = useState<number>(0);
   const [trainerNotes, setTrainerNotes] = useState<Array<{ id: string; date: string; message: string; trainerName: string; createdAt: string }>>([]);
   const [behaviorStatus, setBehaviorStatus] = useState<{ alerts: string[]; rating: 'STAR' | 'NEEDS_MOTIVATION' | 'NORMAL' } | null>(null);
+  const [progressPhotos, setProgressPhotos] = useState<Array<{ id: string; imageUrl: string; weightKg: number | null; takenAt: string }>>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   useEffect(() => {
     Promise.resolve(params).then((resolved) => {
@@ -156,15 +159,51 @@ export default function DashboardPage({ params }: { params: { locale: string } }
     }
   }, [authLoading, user, locale, refreshSession]);
 
-  // Load weight history when profile modal opens
+  // Load weight history & progress photos when profile modal opens
   useEffect(() => {
     if (isProfileModalOpen && user) {
       api
         .get('/profile/weight-history')
         .then((res) => setWeightHistory(res.data || []))
         .catch(() => {});
+      api
+        .get('/profile/progress-photos')
+        .then((res) => setProgressPhotos(res.data || []))
+        .catch(() => {});
     }
   }, [isProfileModalOpen, user]);
+
+  const handleUploadProgressPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      if (profileForm.weightKg) {
+        fd.append('weightKg', String(profileForm.weightKg));
+      }
+      const { data: uploaded } = await api.post('/profile/progress-photos', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setProgressPhotos((prev) => [uploaded, ...prev]);
+      toast.success(
+        locale === 'ru' ? 'Фото прогресса добавлено!' : locale === 'uz' ? 'Progress rasmi yuklandi!' : 'Progress photo uploaded!',
+      );
+    } catch {
+      toast.error(locale === 'ru' ? 'Ошибка загрузки фото' : locale === 'uz' ? 'Rasm yuklashda xatolik' : 'Upload failed');
+    } finally {
+      setIsUploadingPhoto(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDeleteProgressPhoto = async (id: string) => {
+    try {
+      await api.delete(`/profile/progress-photos/${id}`);
+      setProgressPhotos((prev) => prev.filter((p) => p.id !== id));
+    } catch {}
+  };
 
   const handleJoinTrainer = async () => {
     if (!trainerCodeInput.trim()) return;
@@ -239,6 +278,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
     gender: 'MALE' as 'MALE' | 'FEMALE',
     heightCm: 170,
     weightKg: 70,
+    targetWeightKg: null as number | null,
     goal: 'MAINTAIN' as 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_WEIGHT',
   });
 
@@ -265,6 +305,7 @@ export default function DashboardPage({ params }: { params: { locale: string } }
         gender: p.gender || 'MALE',
         heightCm: p.heightCm || 170,
         weightKg: p.weightKg || 70,
+        targetWeightKg: p.targetWeightKg ?? null,
         goal: p.goal || 'MAINTAIN',
       });
     }
@@ -391,6 +432,10 @@ export default function DashboardPage({ params }: { params: { locale: string } }
         gender: profileForm.gender,
         heightCm: Number(profileForm.heightCm),
         weightKg: Number(profileForm.weightKg),
+        ...(profileForm.targetWeightKg !== null &&
+          profileForm.targetWeightKg !== undefined && {
+            targetWeightKg: Number(profileForm.targetWeightKg),
+          }),
         goal: profileForm.goal,
       };
 
@@ -1077,6 +1122,41 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                     onChange={(e) => setProfileForm((prev) => ({ ...prev, weightKg: Number(e.target.value) }))}
                     className="w-full h-1.5 bg-gray-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                   />
+                  <div className="flex items-center justify-between pt-2 border-t border-gray-200/60 dark:border-slate-800">
+                    <span className="text-[11px] font-bold text-gray-600 dark:text-slate-300">
+                      🎯 {locale === 'ru' ? 'Целевой вес (кг)' : locale === 'uz' ? 'Maqsadli vazn (kg)' : 'Target Weight (kg)'}
+                    </span>
+                    <input
+                      type="number"
+                      min={30}
+                      max={300}
+                      step={0.5}
+                      placeholder="60"
+                      value={profileForm.targetWeightKg ?? ''}
+                      onChange={(e) =>
+                        setProfileForm((prev) => ({
+                          ...prev,
+                          targetWeightKg: e.target.value ? Number(e.target.value) : null,
+                        }))
+                      }
+                      className="w-20 px-2.5 py-1 rounded-xl text-center font-extrabold text-xs border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400"
+                    />
+                  </div>
+                  {profileForm.targetWeightKg && (
+                    <p className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                      {(() => {
+                        const diff = Math.round(Math.abs(profileForm.weightKg - profileForm.targetWeightKg) * 10) / 10;
+                        if (diff <= 0.2) {
+                          return locale === 'ru' ? '🎉 Вы уже достигли цели!' : locale === 'uz' ? '🎉 Maqsadga erishdingiz!' : '🎉 Goal reached!';
+                        }
+                        return locale === 'ru'
+                          ? `До цели осталось: ${diff} кг`
+                          : locale === 'uz'
+                            ? `Maqsadgacha qoldi: ${diff} kg`
+                            : `${diff} kg left to goal`;
+                      })()}
+                    </p>
+                  )}
                 </div>
 
                 {/* Goal Selection */}
@@ -1147,6 +1227,51 @@ export default function DashboardPage({ params }: { params: { locale: string } }
                         ))}
                       </div>
                     </>
+                  )}
+                </div>
+
+                {/* Private Progress Photos ("До / После") */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-gray-200/60 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1.5">
+                      📸 {locale === 'ru' ? 'Фото-прогресс (До / После)' : locale === 'uz' ? 'Progress rasmlari (Oldin / Keyin)' : 'Progress Photos'}
+                    </span>
+                    <label className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">
+                      {isUploadingPhoto ? '...' : locale === 'ru' ? '+ Фото' : locale === 'uz' ? '+ Rasm' : '+ Photo'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleUploadProgressPhoto}
+                        disabled={isUploadingPhoto}
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-gray-400">
+                    {locale === 'ru'
+                      ? 'Приватно: видите только вы и ваш тренер'
+                      : locale === 'uz'
+                        ? 'Maxfiy: faqat siz va treneringiz ko‘radi'
+                        : 'Private: visible only to you and your trainer'}
+                  </p>
+                  {progressPhotos.length > 0 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {progressPhotos.map((ph) => (
+                        <div key={ph.id} className="relative shrink-0 w-20 h-24 rounded-xl overflow-hidden border border-gray-200 dark:border-slate-800 bg-slate-900">
+                          <img src={ph.imageUrl} alt="Progress" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProgressPhoto(ph.id)}
+                            className="absolute top-1 right-1 p-0.5 rounded-full bg-black/60 text-white hover:bg-rose-600 cursor-pointer"
+                          >
+                            <X size={10} />
+                          </button>
+                          <div className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] text-white text-center py-0.5 font-bold">
+                            {ph.weightKg ? `${ph.weightKg}kg` : new Date(ph.takenAt).toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'uz-UZ', { day: '2-digit', month: '2-digit' })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
 

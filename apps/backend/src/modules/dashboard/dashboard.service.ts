@@ -22,6 +22,7 @@ export class DashboardService {
           gender: true,
           heightCm: true,
           weightKg: true,
+          targetWeightKg: true,
           goal: true,
           dailyCalorieGoal: true,
         },
@@ -78,6 +79,7 @@ export class DashboardService {
             gender: profile.gender,
             heightCm: profile.heightCm,
             weightKg: Number(profile.weightKg),
+            targetWeightKg: profile.targetWeightKg ? Number(profile.targetWeightKg) : null,
             goal: profile.goal,
             dailyCalorieGoal: dailyGoal,
           }

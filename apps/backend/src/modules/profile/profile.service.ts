@@ -7,12 +7,16 @@ import {
 import { Gender, Goal } from '@prisma/client';
 import { differenceInYears } from 'date-fns';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { CreateProfileDto } from './dto/create-profile.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class ProfileService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storageService: StorageService,
+  ) {}
 
   async create(userId: string, dto: CreateProfileDto) {
     const exists = await this.prisma.profile.findUnique({
@@ -44,6 +48,7 @@ export class ProfileService {
         gender: dto.gender,
         heightCm: dto.heightCm,
         weightKg: dto.weightKg,
+        targetWeightKg: dto.targetWeightKg ?? null,
         goal: dto.goal,
         dailyCalorieGoal,
       },
@@ -120,6 +125,9 @@ export class ProfileService {
         ...(dto.gender && { gender: dto.gender }),
         ...(dto.heightCm && { heightCm: dto.heightCm }),
         ...(dto.weightKg && { weightKg: dto.weightKg }),
+        ...(dto.targetWeightKg !== undefined && {
+          targetWeightKg: dto.targetWeightKg,
+        }),
         ...(dto.goal && { goal: dto.goal }),
         dailyCalorieGoal,
       },
@@ -197,6 +205,99 @@ export class ProfileService {
       note: entry.note,
       recordedAt: entry.recordedAt,
     };
+  }
+
+  // ─── Private Progress Photos ("До / После") ───────────
+  async getProgressPhotos(userId: string) {
+    const photos = await this.prisma.progressPhoto.findMany({
+      where: { userId },
+      orderBy: { takenAt: 'desc' },
+      take: 30,
+    });
+
+    return Promise.all(
+      photos.map(async (p) => {
+        let imageUrl = '';
+        try {
+          imageUrl = await this.storageService.getSignedUrl(p.storageKey);
+        } catch {}
+        return {
+          id: p.id,
+          imageUrl,
+          weightKg: p.weightKg ? Number(p.weightKg) : null,
+          note: p.note,
+          takenAt: p.takenAt,
+        };
+      }),
+    );
+  }
+
+  async uploadProgressPhoto(
+    userId: string,
+    file: Express.Multer.File,
+    weightKg?: number,
+    note?: string,
+  ) {
+    if (!file) {
+      throw new BadRequestException({
+        error: 'BAD_REQUEST',
+        message: 'Rasm fayli yuklanmadi',
+      });
+    }
+
+    const { storageKey } = await this.storageService.upload(
+      file.buffer,
+      file.mimetype,
+      `progress/${userId}`,
+    );
+
+    const profile = await this.prisma.profile.findUnique({
+      where: { userId },
+      select: { weightKg: true },
+    });
+
+    const resolvedWeight =
+      weightKg && !isNaN(weightKg)
+        ? weightKg
+        : profile?.weightKg
+          ? Number(profile.weightKg)
+          : null;
+
+    const created = await this.prisma.progressPhoto.create({
+      data: {
+        userId,
+        storageKey,
+        weightKg: resolvedWeight,
+        note: note?.trim() || null,
+      },
+    });
+
+    let imageUrl = '';
+    try {
+      imageUrl = await this.storageService.getSignedUrl(storageKey);
+    } catch {}
+
+    return {
+      id: created.id,
+      imageUrl,
+      weightKg: created.weightKg ? Number(created.weightKg) : null,
+      note: created.note,
+      takenAt: created.takenAt,
+    };
+  }
+
+  async deleteProgressPhoto(userId: string, photoId: string) {
+    const photo = await this.prisma.progressPhoto.findUnique({
+      where: { id: photoId },
+    });
+    if (!photo || photo.userId !== userId) {
+      throw new NotFoundException({
+        error: 'NOT_FOUND',
+        message: 'Rasm topilmadi',
+      });
+    }
+    await this.prisma.progressPhoto.delete({ where: { id: photoId } });
+    return { success: true };
   }
 
   // ─── TDEE Calculation (Mifflin-St Jeor) ──────────────

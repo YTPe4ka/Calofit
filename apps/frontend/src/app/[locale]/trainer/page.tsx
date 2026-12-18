@@ -53,6 +53,7 @@ interface ClientSummary {
   heightCm: number | null;
   currentWeightKg: number | null;
   startWeightKg: number | null;
+  targetWeightKg?: number | null;
   weightDelta: number;
   streakDays?: number;
   behavior?: {
@@ -96,6 +97,7 @@ interface ClientDetails {
     gender: 'MALE' | 'FEMALE';
     heightCm: number;
     weightKg: number;
+    targetWeightKg?: number | null;
     goal: 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_WEIGHT';
     dailyCalorieGoal: number;
   } | null;
@@ -104,6 +106,13 @@ interface ClientDetails {
     weightKg: number;
     note: string | null;
     recordedAt: string;
+  }>;
+  progressPhotos?: Array<{
+    id: string;
+    imageUrl: string;
+    weightKg: number | null;
+    note: string | null;
+    takenAt: string;
   }>;
   weeklySummary: Array<{
     date: string;
@@ -510,6 +519,14 @@ export default function TrainerPage() {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [isSavingGoal, setIsSavingGoal] = useState(false);
+  const [weeklyAiReview, setWeeklyAiReview] = useState<{
+    avgCalories: number;
+    avgProtein: number;
+    mealsCount: number;
+    activeDays: number;
+    review: string;
+  } | null>(null);
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
 
   const loadTrainerData = useCallback(async () => {
     setIsLoading(true);
@@ -592,7 +609,39 @@ export default function TrainerPage() {
     setSelectedDate(today);
     setIsEditingGoal(false);
     setNoteInput('');
+    setWeeklyAiReview(null);
     loadClientDetail(clientId, today);
+  };
+
+  const handleGenerateWeeklyAi = async (sendToTelegram: boolean) => {
+    if (!selectedClientId) return;
+    setIsGeneratingAi(true);
+    try {
+      const { data } = await api.post(
+        `/trainer/clients/${selectedClientId}/weekly-ai`,
+        { locale, sendToTelegram },
+      );
+      setWeeklyAiReview(data);
+      if (sendToTelegram && data.notifiedTelegram) {
+        toast.success(
+          locale === 'ru'
+            ? 'AI-итог недели отправлен в Telegram!'
+            : locale === 'uz'
+              ? 'Haftalik AI-hisobot Telegramga yuborildi!'
+              : 'Weekly AI summary sent to Telegram!',
+        );
+      }
+    } catch {
+      toast.error(
+        locale === 'ru'
+          ? 'Не удалось сгенерировать AI-итог'
+          : locale === 'uz'
+            ? 'AI-hisobotni yaratib bo‘lmadi'
+            : 'Failed to generate AI summary',
+      );
+    } finally {
+      setIsGeneratingAi(false);
+    }
   };
 
   const handleChangeDate = async (newDate: string) => {
@@ -874,6 +923,11 @@ export default function TrainerPage() {
                     <Scale size={14} className="text-emerald-500" />
                     <span>{clientDetails.profile?.weightKg ?? '—'} {tr.kg}</span>
                   </div>
+                  {clientDetails.profile?.targetWeightKg && (
+                    <div className="px-3.5 py-2 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20 text-xs font-bold flex items-center gap-1.5">
+                      <span>🎯 {clientDetails.profile.targetWeightKg} {tr.kg}</span>
+                    </div>
+                  )}
 
                   {isEditingGoal ? (
                     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-2xl bg-amber-500/10 border border-amber-500/30">
@@ -957,6 +1011,68 @@ export default function TrainerPage() {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+
+              {/* Private Progress Photos ("До / После") */}
+              {clientDetails.progressPhotos && clientDetails.progressPhotos.length > 0 && (
+                <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800 space-y-2.5">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    📸 {locale === 'ru' ? 'Фото-прогресс (До / После)' : locale === 'uz' ? 'Progress rasmlari (Oldin / Keyin)' : 'Progress Photos'} ({clientDetails.progressPhotos.length})
+                  </h2>
+                  <div className="flex gap-3 overflow-x-auto pb-1">
+                    {clientDetails.progressPhotos.map((ph) => (
+                      <button
+                        key={ph.id}
+                        type="button"
+                        onClick={() => setZoomImage(ph.imageUrl)}
+                        className="relative shrink-0 w-24 h-28 rounded-2xl overflow-hidden border border-gray-200 dark:border-slate-800 cursor-pointer hover:opacity-90 transition-opacity"
+                      >
+                        <img src={ph.imageUrl} alt="Progress" className="w-full h-full object-cover" />
+                        <div className="absolute bottom-0 inset-x-0 bg-black/65 text-[10px] text-white text-center py-0.5 font-bold">
+                          {ph.weightKg ? `${ph.weightKg} ${tr.kg}` : ''} · {new Date(ph.takenAt).toLocaleDateString(tr.dateLocale, { day: '2-digit', month: '2-digit' })}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Weekly AI Review Generator */}
+              <div className="pt-4 border-t border-gray-200/50 dark:border-slate-800 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Sparkles size={14} />
+                    {locale === 'ru' ? 'Персональный AI-итог недели' : locale === 'uz' ? 'Haftalik shaxsiy AI-hisobot' : 'Weekly AI Summary'}
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleGenerateWeeklyAi(false)}
+                      disabled={isGeneratingAi}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {isGeneratingAi ? '...' : locale === 'ru' ? '🧠 Сгенерировать' : locale === 'uz' ? '🧠 Yaratish' : '🧠 Generate'}
+                    </button>
+                    {clientDetails.hasTelegram && (
+                      <button
+                        type="button"
+                        onClick={() => handleGenerateWeeklyAi(true)}
+                        disabled={isGeneratingAi}
+                        className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {locale === 'ru' ? '📩 Отправить в TG' : locale === 'uz' ? '📩 TG ga yuborish' : '📩 Send to TG'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {weeklyAiReview && (
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-slate-800 dark:text-slate-200 space-y-2">
+                    <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                      {weeklyAiReview.avgCalories} {tr.kcal}/д · {weeklyAiReview.avgProtein}{tr.gram} белка · {weeklyAiReview.mealsCount} приёмов за {weeklyAiReview.activeDays} дн.
+                    </p>
+                    <p className="leading-relaxed whitespace-pre-line">{weeklyAiReview.review}</p>
                   </div>
                 )}
               </div>
